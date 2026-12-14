@@ -9834,9 +9834,9 @@ function processCashOccupancy(g0,settings){
       var per0=typeof effectivePersonality==="function"?effectivePersonality(pl):pl.personality;
       if(per0&&per0.key==="fish")prob=Math.min(0.96,prob+0.12);
     }
-    else if(pl.stack<bb*10)prob=pl.topUpHabit==="bustLeave"?0.30:0.10;
-    else if(pl.stack>=bb*150)prob=0.10;
-    else prob=0.055;
+    else if(pl.stack<bb*10)prob=pl.topUpHabit==="bustLeave"?0.22:0.07;
+    else if(pl.stack>=bb*150)prob=0.07;
+    else prob=0.035; /* 一般離桌率調低，減少空位（輸光離桌維持原性格） */
     if(cashSeatedOpponents(g).length-leaves<=1)prob*=0.55;
     if(Math.random()>=prob)return;
     var reasons=pl.stack<=0
@@ -9851,8 +9851,9 @@ function processCashOccupancy(g0,settings){
   });
   var seatedAfter=cashSeatedOpponents(g).length;
   if(seatedAfter>0){
-    var joinProb=seatedAfter===1?0.42:seatedAfter===2?0.30:seatedAfter===3?0.22:seatedAfter===4?0.16:0.12;
-    var maxJoins=seatedAfter<=2?2:1,joins=0;
+    /* 空位補位率提高：人越少補得越快，接近滿桌也比以前更容易補滿 */
+    var joinProb=seatedAfter===1?0.65:seatedAfter===2?0.50:seatedAfter===3?0.40:seatedAfter===4?0.32:0.28;
+    var maxJoins=seatedAfter<=3?2:1,joins=0;
     cashEmptySeats(g).forEach(function(){
       if(joins>=maxJoins)return;
       if(Math.random()<joinProb&&joinCashOpponent(g,settings,"between-hands"))joins++;
@@ -14745,11 +14746,11 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     { id: "cash-loose", name: "心臟大顆桌", buyInCents: 2500, sbCents: 25, bbCents: 50, playerCount: 6, style: "loose", thinkSeconds: 15,
       desc: "盲注 $0.25/$0.50，標準買入 $25 = 25 籌碼（50BB）。大池頻繁、波動大，心臟不夠大顆請先深呼吸。", baseSeated: 5, avgPotCents: 900, featured: true },
     { id: "cash-pro", name: "深呼吸桌", buyInCents: 5000, sbCents: 50, bbCents: 100, playerCount: 6, style: "pro", thinkSeconds: 30,
-      desc: "盲注 $0.50/$1.00，標準買入 $50 = 50 籌碼（50BB），節奏沉穩。梭之前，深呼吸三次。", baseSeated: 4, avgPotCents: 1200 },
+      desc: "盲注 $0.50/$1.00，標準買入 $50 = 50 籌碼（50BB），節奏沉穩。梭之前，深呼吸三次。", baseSeated: 5, avgPotCents: 1200 },
     { id: "cash-headsup", name: "有種單挑桌", buyInCents: 5000, sbCents: 25, bbCents: 50, playerCount: 2, style: "random", thinkSeconds: 15,
       desc: "盲注 $0.25/$0.50，標準買入 $50 = 50 籌碼（100BB）深籌單挑，每手都在打心理戰。有種就坐下。", baseSeated: 1, avgPotCents: 1500 },
     { id: "cash-deep", name: "錢包哭哭桌", buyInCents: 10000, sbCents: 100, bbCents: 200, playerCount: 6, style: "random", thinkSeconds: 30,
-      desc: "盲注 $1.00/$2.00，標準買入 $100 = 100 籌碼（50BB）。錢包會哭，心臟要夠大。", baseSeated: 3, avgPotCents: 2600 }
+      desc: "盲注 $1.00/$2.00，標準買入 $100 = 100 籌碼（50BB）。錢包會哭，心臟要夠大。", baseSeated: 4, avgPotCents: 2600 }
   ];
   /* 現金桌買入範圍：標準買入的 50%–200%，補碼上限 = 最高買入 */
   function cashMinBuyIn(tb) { return Math.max(100, Math.round(tb.buyInCents / 2)); }
@@ -15012,7 +15013,8 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
   function cashSeatedBase(tb) {
     if (tb.playerCount <= 2) return 1;
     var r = seededRand(tb.id + "@" + Math.floor(Date.now() / 120000));
-    var drift = r < 0.12 ? -2 : r < 0.32 ? -1 : r < 0.82 ? 0 : 1;
+    /* 空位機率調低：少 2 人 4%、少 1 人 12%、基準 56%、多 1 人 28%（多半滿桌，偶爾短人數） */
+    var drift = r < 0.04 ? -2 : r < 0.16 ? -1 : r < 0.72 ? 0 : 1;
     return Math.max(1, Math.min(tb.playerCount - 1, tb.baseSeated + drift));
   }
   function cashSeated(tb) {
@@ -17280,7 +17282,7 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     /* 現金桌在座人數與平均底池波動 */
     CASH_TABLES.forEach(function (tb) {
       if (tb.playerCount > 2 && Math.random() < 0.30) {
-        var d = (liveCashDelta[tb.id] || 0) + (Math.random() < 0.52 ? 1 : -1);
+        var d = (liveCashDelta[tb.id] || 0) + (Math.random() < 0.64 ? 1 : -1); /* 大廳人數波動偏向入座，空位較少 */
         var seated = cashSeatedBase(tb) + d;
         if (seated >= 1 && seated <= tb.playerCount - 1) liveCashDelta[tb.id] = d;
       }
@@ -17435,30 +17437,33 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
   }
   /* 手機版座位往桌緣展開、上下錯開：名牌不再壓公共牌與底池，
      發牌／蓋牌／籌碼飛行都用同一組座標，不會飛到舊位置。 */
-  /* 手機座位座標（配合 104×58 座位尺寸逐列算過）：
-     九人列中心 12/29/47/65/87%，上方兩座 x=27/73% 讓出中央荷官位，
-     側座 x=14.5–15.5% 貼桌緣，中央留下約 152px 給公共牌。 */
+  /* 手機座位沿拉長的桌身重新分布（配合 108×60 座位尺寸逐列算過）：
+     九人列中心 11/30/50/70/89%，不再擠在上半桌、下半桌留空；
+     上方兩座 x=26.5/73.5% 讓出中央荷官位，側座 x=16.8/83.2%
+     貼近桌緣，中央留下約 132px 給底池與公共牌。少人桌也依
+     同一橢圓周界均布，淘汰後座位沿桌緣重新展開、不留空位。 */
   var SPEC_SEAT_LAYOUTS_MOBILE = {
-    2: [[50,87],[50,13]],
-    3: [[50,87],[18,30],[82,30]],
-    4: [[50,87],[15,52],[50,13],[85,52]],
-    5: [[50,87],[16,64],[28,20],[72,20],[84,64]],
-    6: [[50,87],[16,68],[18,32],[50,13],[82,32],[84,68]],
-    7: [[50,87],[16,70],[16,47],[28,16],[72,16],[84,47],[84,70]],
-    8: [[50,87],[16,71],[15,50],[24,24],[50,13],[76,24],[85,50],[84,71]],
-    9: [[50,87],[15.5,65],[14.5,47],[15.5,29],[27,12],[73,12],[84.5,29],[85.5,47],[84.5,65]]
+    2: [[50,89],[50,11]],
+    3: [[50,89],[16.8,27],[83.2,27]],
+    4: [[50,89],[16.8,50],[50,11],[83.2,50]],
+    5: [[50,89],[16.8,70],[26.5,11],[73.5,11],[83.2,70]],
+    6: [[50,89],[16.8,71],[16.8,29],[50,11],[83.2,29],[83.2,71]],
+    7: [[50,89],[16.8,72],[16.8,42],[26.5,11],[73.5,11],[83.2,42],[83.2,72]],
+    8: [[50,89],[16.8,70],[16.8,50],[16.8,30],[50,11],[83.2,30],[83.2,50],[83.2,70]],
+    9: [[50,89],[16.8,70],[16.8,50],[16.8,30],[26.5,11],[73.5,11],[83.2,30],[83.2,50],[83.2,70]]
   };
-  /* 手機下注膠囊安全區：依人數與座位順序固定，不用公式推擠；
-     每個位置都避開名牌、底牌、公共牌與相鄰下注膠囊。 */
+  /* 手機下注膠囊安全區：跟著新座位往桌心內圈排，依人數與座位
+     順序固定；中側座的膠囊放在公共牌下方兩側，不壓公共牌、
+     名牌、底牌、勝率標籤與相鄰下注膠囊。 */
   var SPEC_BETS_MOBILE = {
-    2: [[50,75],[50,24]],
-    3: [[50,75],[34,38],[66,38]],
-    4: [[50,75],[34,58],[50,24],[66,58]],
-    5: [[50,75],[36,64],[28,31],[72,31],[64,64]],
-    6: [[50,75],[36,68],[34,40],[50,24],[66,40],[64,68]],
-    7: [[50,75],[36,70],[36,54],[28,27],[72,27],[64,54],[64,70]],
-    8: [[50,75],[36,71],[36,57],[32,35],[50,24],[68,35],[64,57],[64,71]],
-    9: [[50,75],[40,65],[40.5,58.5],[40.5,29],[27,19.5],[73,19.5],[59.5,29],[59.5,58.5],[60,65]]
+    2: [[50,76],[50,24]],
+    3: [[50,76],[35,38],[65,38]],
+    4: [[50,76],[36,61],[50,24],[64,61]],
+    5: [[50,76],[43,67],[35,20.5],[65,20.5],[57,67]],
+    6: [[50,76],[43,68],[36,39],[50,24],[64,39],[57,68]],
+    7: [[50,76],[43,69],[41,40.5],[35,20.5],[65,20.5],[59,40.5],[57,69]],
+    8: [[50,76],[43,67],[36,61],[36,39],[50,24],[64,39],[64,61],[57,67]],
+    9: [[50,76],[43,67],[36,61],[36,39],[35,20.5],[65,20.5],[64,39],[64,61],[57,67]]
   };
   function specIsMobile() {
     try { return !!(window.matchMedia && window.matchMedia("(max-width:640px)").matches); }
@@ -18076,7 +18081,7 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     }
     if (spec.boardDeal) {
       var bd = spec.boardDeal, bElapsed = now - bd.start;
-      var bx = specIsMobile() ? [-60, -30, 0, 30, 60] : [-92, -46, 0, 46, 92];
+      var bx = specIsMobile() ? [-50, -25, 0, 25, 50] : [-92, -46, 0, 46, 92];
       for (var i = 0; i < bd.count; i++) {
         var bDelay = Math.round(i * SPEC_DEAL.boardStagger * bd.unit - bElapsed);
         html += '<span class="pf-spec-fly is-board pf-spec-cardback" style="--bx:' +
@@ -20903,7 +20908,7 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     var html = "";
     fx.seats.forEach(function (idx, si) {
       var bp = specBetPos(idx), potPos = specSeatPos(idx), sx = potPos[0], sy = potPos[1];
-      var potXY = specIsMobile() ? [50, 63] : [50, 57];
+      var potXY = specIsMobile() ? [50, 58] : [50, 57];
       var from, to;
       if (fx.kind === "collect") { from = bp; to = potXY; }
       else if (fx.kind === "award") { from = potXY; to = [sx, sy]; }
@@ -31506,6 +31511,166 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
         .pf-spec-table .pf-spec-deck::before{width:21px;height:21px}
         .pf-spec-table .pf-spec-deckstack{width:13px;height:18px;translate:7px 5px}
         .pf-spec-table{--spec-deck-y:24px;--spec-hole-dy:-11px}
+      }
+    </style>
+    <style>
+      /* ===== 手機 LIVE 座位沿長桌均布，空位放大名牌與底牌 =====
+         基準 390×844、牌桌約 374×465：九人列中心改為
+         11%／30%／50%／70%／89%，列距約 93px；座位由
+         94×48 放大為 108×60（名牌 108×30、底牌 20×29、
+         頭像 23px、名字 10px、籌碼 9.5px），列與列仍留
+         約 33px 給勝率／思考標籤。側座內緣約 x=116、公共牌
+         左緣約 x=126；上方兩座與中央荷官各留約 18px。
+         勝率／思考標籤改貼外側桌緣，不再擠進下注區。 */
+      @media(max-width:640px){
+        .pf-spec-table{--spec-deck-y:32px;--spec-hole-dy:-15px;--spec-board-y:50.5%}
+        .pf-spec-table .pf-spec-seat,
+        body.pf-screen-compact .pf-spec-table .pf-spec-seat{
+          width:min(108px,28vw);height:60px;
+          transform:translate(-50%,-50%)}
+        .pf-spec-table .pf-spec-hole{height:29px}
+        .pf-spec-table .pf-spec-hole .pf-spec-card{width:20px;height:29px;
+          margin-left:-6px;border-radius:3.5px}
+        .pf-spec-table .pf-spec-hole .pf-spec-card:first-child{margin-left:0}
+        .pf-spec-table .pf-spec-hole .pf-spec-card-rank{font-size:9.5px;left:2px;top:1px}
+        .pf-spec-table .pf-spec-hole .pf-spec-card-corner{font-size:8.5px;left:2px;top:11px}
+        .pf-spec-table .pf-spec-hole .pf-spec-card-suit{font-size:13px}
+        .pf-spec-table .pf-spec-hole .pf-spec-card.is-bigcard .pf-spec-card-rank{font-size:13px}
+        .pf-spec-table .pf-spec-hole .pf-spec-card.is-bigcard .pf-spec-card-corner{font-size:11px}
+        .pf-spec-table .pf-spec-plate{height:30px;margin-top:1px;gap:3px;
+          padding:1px 5px 1px 1px}
+        .pf-spec-table .pf-spec-ava-wrap{width:23px;height:23px;flex:0 0 23px;
+          min-width:23px;min-height:23px;max-width:23px;max-height:23px}
+        .pf-spec-table .pf-spec-ava{font-size:13px}
+        .pf-spec-table .pf-spec-vippos{left:-6px;top:-4px;transform:scale(.6)}
+        .pf-spec-table .pf-spec-pos{bottom:-4px;font-size:7.5px;height:12px;
+          line-height:12px;padding:0 3px}
+        .pf-spec-table .pf-spec-dealer{right:-3px;top:-3px;width:13px;height:13px;
+          font-size:8px}
+        .pf-spec-table .pf-spec-leader-crown{top:-9px;font-size:11px}
+        .pf-spec-table .pf-spec-name{font-size:10px;gap:2px;line-height:1.15}
+        .pf-spec-table .pf-spec-name svg{width:9.5px}
+        .pf-spec-table .pf-spec-tag{font-size:7.5px;padding:0 3px;line-height:13px}
+        .pf-spec-table .pf-spec-stack{font-size:9.5px;gap:3px;line-height:1.15}
+        .pf-spec-table .pf-spec-bb{font-size:8px;padding:0 3px}
+        .pf-spec-table .pf-spec-winamt{font-size:9px;padding:0 4px}
+        .pf-spec-table .pf-spec-clock{left:32px;right:6px;top:-2px}
+
+        /* 勝率／思考貼外側：左座靠左、右座靠右，下注區保持淨空 */
+        .pf-spec-table .pf-spec-eq{right:4px;bottom:-14px;font-size:8.5px;
+          line-height:14px;padding:0 5px}
+        .pf-spec-table .pf-spec-thinking{left:auto;right:4px;bottom:-14px;
+          transform:none;font-size:8.5px;line-height:14px;padding:0 6px}
+        .pf-spec-table .pf-spec-seat.is-leftside .pf-spec-eq,
+        .pf-spec-table .pf-spec-seat.is-leftside .pf-spec-thinking{
+          left:4px;right:auto}
+        .pf-spec-table .pf-spec-bubble.is-check{top:0;font-size:9px;
+          line-height:15px;padding:0 6.5px}
+        .pf-spec-table .pf-spec-seat.is-leftside .pf-spec-bubble.is-check{left:calc(50% + 19px)}
+        .pf-spec-table .pf-spec-seat.is-rightside .pf-spec-bubble.is-check{right:calc(50% + 19px)}
+        .pf-spec-table .pf-spec-winfly{top:-19px;font-size:9.5px;padding:2px 8px}
+        .pf-spec-table .pf-spec-buststamp{font-size:13px;padding:1px 8px 2px}
+
+        /* 中央區移到桌心：底池／街別一列、公共牌略放大 */
+        .pf-spec-table .pf-spec-center{top:48.5%;width:min(132px,37vw)}
+        .pf-spec-table .pf-spec-pot{font-size:11px;line-height:17px;padding:0 7px}
+        .pf-spec-table .pf-spec-street{font-size:8.5px;line-height:15px;padding:0 5px}
+        .pf-spec-table .pf-spec-board{gap:2px;margin-top:4px}
+        .pf-spec-table .pf-spec-board .pf-spec-card{width:23px;height:32px;
+          border-radius:4px}
+        .pf-spec-table .pf-spec-board .pf-spec-card-rank{font-size:9.5px;left:2px;top:1px}
+        .pf-spec-table .pf-spec-board .pf-spec-card-corner{font-size:8.5px;left:2px;top:11px}
+        .pf-spec-table .pf-spec-board .pf-spec-card-suit{font-size:15px}
+        .pf-spec-table .pf-spec-board .pf-spec-card.is-bigcard .pf-spec-card-rank{font-size:16px}
+        .pf-spec-table .pf-spec-board .pf-spec-card.is-bigcard .pf-spec-card-corner{font-size:13px}
+        .pf-spec-table .pf-spec-sidepot{font-size:9.5px;line-height:15px;padding:0 6px}
+        .pf-spec-table .pf-spec-bet{font-size:9.5px;line-height:17px;padding:0 6.5px}
+        .pf-spec-table .pf-spec-chipfly{width:12px;height:12px}
+        .pf-spec-table .pf-spec-chipfly.is-allin{width:14px;height:14px}
+
+        /* 荷官站在上方兩座之間；偶數桌上方中央有人，荷官左移避開 */
+        .pf-spec-table .pf-spec-deck{top:32px}
+        .pf-spec-table .pf-spec-deck::before{width:28px;height:28px}
+        .pf-spec-table .pf-spec-deckstack{width:16px;height:23px;translate:8px 6px}
+        .pf-spec-table.is-n2 .pf-spec-deck,
+        .pf-spec-table.is-n4 .pf-spec-deck,
+        .pf-spec-table.is-n6 .pf-spec-deck,
+        .pf-spec-table.is-n8 .pf-spec-deck{left:29%}
+        .pf-spec-table .pf-spec-fly{width:20px;height:29px;--ox:-7px}
+        .pf-spec-table .pf-spec-fly.is-c1{--ox:7px}
+        .pf-spec-table .pf-spec-fly.is-board{width:23px;height:32px}
+        @keyframes specFlyToSeat{
+          0%{left:50%;top:32px;opacity:0;transform:translate(-50%,-50%) rotate(-16deg) scale(.8)}
+          14%{opacity:1}
+          82%{opacity:1}
+          100%{left:calc(var(--tx) + var(--ox));top:calc(var(--ty) + var(--spec-hole-dy));opacity:0;
+            transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(1)}}
+        @keyframes specFlyToBoard{
+          0%{left:50%;top:32px;opacity:0;transform:translate(-50%,-50%) rotate(-12deg) scale(.82)}
+          16%{opacity:1}
+          82%{opacity:1}
+          100%{left:calc(50% + var(--bx,0px));top:var(--spec-board-y);opacity:0;
+            transform:translate(-50%,-50%) rotate(0deg) scale(1)}}
+        @keyframes specMuckToDeck{
+          0%{left:calc(var(--tx) + var(--ox));top:calc(var(--ty) + var(--spec-hole-dy));opacity:1;
+            transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(1)}
+          78%{opacity:1}
+          100%{left:50%;top:32px;opacity:0;
+            transform:translate(-50%,-50%) rotate(14deg) scale(.78)}}
+      }
+
+      /* 窄手機：名牌仍比舊版寬，公共牌收一號保住中央淨空 */
+      @media(max-width:380px){
+        .pf-spec-table .pf-spec-seat,
+        body.pf-screen-compact .pf-spec-table .pf-spec-seat{
+          width:min(102px,27.5vw);height:58px}
+        .pf-spec-table .pf-spec-hole{height:28px}
+        .pf-spec-table .pf-spec-hole .pf-spec-card{width:19px;height:28px}
+        .pf-spec-table .pf-spec-plate{height:29px}
+        .pf-spec-table .pf-spec-ava-wrap{width:22px;height:22px;flex:0 0 22px;
+          min-width:22px;min-height:22px;max-width:22px;max-height:22px}
+        .pf-spec-table .pf-spec-name{font-size:9.5px}
+        .pf-spec-table .pf-spec-stack{font-size:9px}
+        .pf-spec-table .pf-spec-center{width:min(124px,36vw)}
+        .pf-spec-table .pf-spec-board .pf-spec-card{width:21px;height:30px}
+        .pf-spec-table .pf-spec-board .pf-spec-card-suit{font-size:14px}
+        .pf-spec-table .pf-spec-pot{font-size:10.5px;padding:0 6px}
+        .pf-spec-table .pf-spec-bet{font-size:9px;padding:0 6px}
+      }
+
+      /* 矮手機：座位等比收高，列距仍大於座位高、不相疊 */
+      @media(max-width:640px) and (max-height:700px){
+        .pf-spec-table .pf-spec-seat,
+        body.pf-screen-compact .pf-spec-table .pf-spec-seat{height:54px}
+        .pf-spec-table .pf-spec-hole{height:26px}
+        .pf-spec-table .pf-spec-hole .pf-spec-card{width:19px;height:26px}
+        .pf-spec-table .pf-spec-plate{height:27px}
+        .pf-spec-table .pf-spec-ava-wrap{width:21px;height:21px;flex:0 0 21px;
+          min-width:21px;min-height:21px;max-width:21px;max-height:21px}
+        .pf-spec-table .pf-spec-name{font-size:9.5px}
+        .pf-spec-table .pf-spec-stack{font-size:9px}
+        .pf-spec-table .pf-spec-board .pf-spec-card{width:21px;height:30px}
+        .pf-spec-table .pf-spec-deck{top:29px}
+        .pf-spec-table .pf-spec-deck::before{width:25px;height:25px}
+        .pf-spec-table{--spec-deck-y:29px;--spec-hole-dy:-13.5px}
+      }
+      @media(max-width:640px) and (max-height:600px){
+        .pf-spec-table .pf-spec-seat,
+        body.pf-screen-compact .pf-spec-table .pf-spec-seat{
+          width:min(96px,26vw);height:48px}
+        .pf-spec-table .pf-spec-hole{height:23px}
+        .pf-spec-table .pf-spec-hole .pf-spec-card{width:17px;height:23px}
+        .pf-spec-table .pf-spec-plate{height:24px}
+        .pf-spec-table .pf-spec-ava-wrap{width:19px;height:19px;flex:0 0 19px;
+          min-width:19px;min-height:19px;max-width:19px;max-height:19px}
+        .pf-spec-table .pf-spec-name{font-size:9px}
+        .pf-spec-table .pf-spec-stack{font-size:8.5px}
+        .pf-spec-table .pf-spec-board .pf-spec-card{width:20px;height:28px}
+        .pf-spec-table .pf-spec-center{width:min(118px,35vw)}
+        .pf-spec-table .pf-spec-deck{top:26px}
+        .pf-spec-table .pf-spec-deck::before{width:23px;height:23px}
+        .pf-spec-table .pf-spec-deckstack{width:14px;height:20px;translate:7px 5px}
+        .pf-spec-table{--spec-deck-y:26px;--spec-hole-dy:-12px}
       }
     </style>
   </body>
