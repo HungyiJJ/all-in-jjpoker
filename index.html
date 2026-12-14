@@ -17432,12 +17432,38 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
           now - spec.bustFx.start < 3400);
       });
   }
+  /* 手機版座位往桌緣展開、上下錯開：名牌不再壓公共牌與底池，
+     發牌／蓋牌／籌碼飛行都用同一組座標，不會飛到舊位置。 */
+  var SPEC_SEAT_LAYOUTS_MOBILE = {
+    2: [[50,86],[50,16]],
+    3: [[50,86],[20,30],[80,30]],
+    4: [[50,86],[17,52],[50,15],[83,52]],
+    5: [[50,86],[17,62],[29,22],[71,22],[83,62]],
+    6: [[50,86],[17,68],[19,34],[50,15],[81,34],[83,68]],
+    7: [[50,86],[17,70],[17,45],[33,17],[67,17],[83,45],[83,70]],
+    8: [[50,86],[17,71],[17,49],[27,23],[50,14],[73,23],[83,49],[83,71]],
+    9: [[50,86],[17,71],[16,52],[20,33],[35,16],[65,16],[80,33],[84,52],[83,71]]
+  };
+  function specIsMobile() {
+    try { return !!(window.matchMedia && window.matchMedia("(max-width:640px)").matches); }
+    catch (e) { return false; }
+  }
   function specSeatPos(idx) {
     var shown = specShownIdxs(), order = shown.indexOf(idx);
     if (order < 0) return SPEC_SEATS[idx] || [50, 50];
-    var layout = SPEC_SEAT_LAYOUTS[Math.max(2, Math.min(9, shown.length))] || SPEC_SEATS;
+    var layouts = specIsMobile() ? SPEC_SEAT_LAYOUTS_MOBILE : SPEC_SEAT_LAYOUTS;
+    var layout = layouts[Math.max(2, Math.min(9, shown.length))] || SPEC_SEATS;
     return layout[order] || SPEC_SEATS[idx] || [50, 50];
   }
+  /* 旋轉／縮放跨過手機斷點時重排座位與下注區（只重畫桌面，不重抽牌局） */
+  var specResizeTimer = null;
+  window.addEventListener("resize", function () {
+    if (view !== "live" || !spec) return;
+    clearTimeout(specResizeTimer);
+    specResizeTimer = setTimeout(function () {
+      if (view === "live" && spec) paintSpectate();
+    }, 120);
+  });
   var HAND_NAMES = ["高牌", "一對", "兩對", "三條", "順子", "同花", "葫蘆", "四條", "同花順"];
   function specNice(n) {
     if (n >= 10000) return Math.round(n / 1000) * 1000;
@@ -18034,7 +18060,7 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     }
     if (spec.boardDeal) {
       var bd = spec.boardDeal, bElapsed = now - bd.start;
-      var bx = [-92, -46, 0, 46, 92];
+      var bx = specIsMobile() ? [-72, -36, 0, 36, 72] : [-92, -46, 0, 46, 92];
       for (var i = 0; i < bd.count; i++) {
         var bDelay = Math.round(i * SPEC_DEAL.boardStagger * bd.unit - bElapsed);
         html += '<span class="pf-spec-fly is-board pf-spec-cardback" style="--bx:' +
@@ -20347,6 +20373,11 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     if (spec.remain <= paid) return "已進錢圈";
     return "";
   }
+  /* 同一資訊桌機完整、手機短版（CSS 切換），手機不靠截字硬擠 */
+  function specLS(longHTML, shortHTML) {
+    return '<span class="pf-spec-long">' + longHTML + '</span>' +
+      '<span class="pf-spec-short">' + shortHTML + "</span>";
+  }
   function specMetaHTML() {
     var bl = specBlinds();
     var avg = Math.round(specAvgStack(spec.ev, spec.remain));
@@ -20354,27 +20385,57 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     var handsToLevel = Math.max(1,
       (spec.handsPerLevel || 3) - (spec.levelHands || 0));
     var stage = specStageLabel();
-    return "<span>🏆 <b>" + esc(liveEventLabel(spec.ev)) + "</b>（" +
-      (spec.ev.series === "tmt" ? "NT$" + spec.ev.ntBuyIn.toLocaleString() : fmtUSD0(spec.ev.buyInCents)) + "）</span>" +
-      (stage ? "<span><b>" + stage + "</b></span>" : "") +
-      "<span>Lv<b>" + spec.level + "</b> 盲注 <b>" + bl.sb.toLocaleString() + "/" + bl.bb.toLocaleString() +
-      "</b>＋底注 " + bl.ante.toLocaleString() + "</span>" +
-      "<span>剩餘 <b>" + spec.remain.toLocaleString() + "</b> / " + spec.ev.field.toLocaleString() + " 人次</span>" +
-      (specTimeEstimate()
-        ? "<span>⏱ 已進行 <b>" + specDurationText(specTimeEstimate().elapsedMin) +
-          "</b> · 預估剩餘 <b>" + specDurationText(specTimeEstimate().remainMin) + "</b></span>"
+    var buyIn = spec.ev.series === "tmt"
+      ? "NT$" + spec.ev.ntBuyIn.toLocaleString() : fmtUSD0(spec.ev.buyInCents);
+    var est = specTimeEstimate();
+    function shortNum(n) {
+      return n >= 100000 ? Math.round(n / 1000) + "k" : n.toLocaleString();
+    }
+    function shortDur(min) {
+      min = Math.max(0, Math.round(min));
+      return min >= 60 ? Math.floor(min / 60) + "時" + (min % 60) + "分" : min + "分";
+    }
+    return '<span class="pf-spec-meta-item is-event">' + specLS(
+        "🏆 <b>" + esc(liveEventLabel(spec.ev)) + "</b>（" + buyIn + "）" +
+          (stage ? " · <b>" + stage + "</b>" : ""),
+        "🏆 <b>" + esc(liveEventLabel(spec.ev)) + "</b>（" + buyIn + "）" +
+          (stage ? " · <b>" + stage.replace("🏆 ", "") + "</b>" : "")) + "</span>" +
+      '<span class="pf-spec-meta-item is-blinds">' + specLS(
+        "Lv<b>" + spec.level + "</b> 盲注 <b>" + bl.sb.toLocaleString() + "/" +
+          bl.bb.toLocaleString() + "</b>＋底注 " + bl.ante.toLocaleString(),
+        "Lv<b>" + spec.level + "</b> <b>" + shortNum(bl.sb) + "/" +
+          shortNum(bl.bb) + "</b>＋" + shortNum(bl.ante)) + "</span>" +
+      '<span class="pf-spec-meta-item is-remain">' + specLS(
+        "剩餘 <b>" + spec.remain.toLocaleString() + "</b> / " +
+          spec.ev.field.toLocaleString() + " 人次",
+        "剩 <b>" + spec.remain.toLocaleString() + "</b>/" +
+          spec.ev.field.toLocaleString() + " 人") + "</span>" +
+      '<span class="pf-spec-meta-item is-avg">' + specLS(
+        "全場平均籌碼 <b>" + avg.toLocaleString() + "</b>（" + avgBB +
+          " BB）· 約 " + handsToLevel + " 手後升盲",
+        "平均 <b>" + avgBB + "BB</b>·" + handsToLevel + "手升盲") + "</span>" +
+      (est
+        ? '<span class="pf-spec-meta-item is-time">' + specLS(
+            "⏱ 已進行 <b>" + specDurationText(est.elapsedMin) +
+              "</b> · 預估剩餘 <b>" + specDurationText(est.remainMin) + "</b>",
+            "⏱ 進行 <b>" + shortDur(est.elapsedMin) + "</b> · 剩 <b>" +
+              shortDur(est.remainMin) + "</b>") + "</span>"
         : "") +
-      "<span>全場平均籌碼 <b>" + avg.toLocaleString() + "</b>（" + avgBB +
-      " BB）· 約 " + handsToLevel + " 手後升盲</span>" +
-      "<span>👀 觀眾 <b>" + spec.viewers.toLocaleString() + "</b>（模擬）</span>" +
-      "<span>⏱ 延遲 <b>" + spec.delayMin + " 分鐘</b>播出（模擬）· 上帝視角</span>" +
-      "<span>行動時間 <b>" + Math.min(20, spec.ev.thinkSeconds || 20) +
-      " 秒</b>＋時間銀行卡 3 張×30 秒（難決策／大池／泡沫才用）</span>" +
-      "<span>本桌第 <b>" + (spec.handsAtTable + 1) + "</b> 手 · " +
-      (spec.remain <= 9 ? "決賽桌打到冠軍，不換桌"
-        : "距決賽桌還差 " + (spec.remain - 9).toLocaleString() +
-          " 人 · 本場一直播到冠軍產生，不切桌") +
-      "</span>";
+      '<span class="pf-spec-meta-item is-viewers">' + specLS(
+        "👀 觀眾 <b>" + spec.viewers.toLocaleString() + "</b>（模擬）",
+        "👀 <b>" + spec.viewers.toLocaleString() + "</b> 人") + "</span>" +
+      '<span class="pf-spec-meta-item is-delay">' + specLS(
+        "⏱ 延遲 <b>" + spec.delayMin + " 分鐘</b>播出（模擬）· 上帝視角",
+        "延遲 <b>" + spec.delayMin + "分</b> · 上帝視角") + "</span>" +
+      '<span class="pf-spec-meta-item is-action">行動時間 <b>' +
+        Math.min(20, spec.ev.thinkSeconds || 20) +
+        " 秒</b>＋時間銀行卡 3 張×30 秒（難決策／大池／泡沫才用）</span>" +
+      '<span class="pf-spec-meta-item is-table">本桌第 <b>' +
+        (spec.handsAtTable + 1) + "</b> 手 · " +
+        (spec.remain <= 9 ? "決賽桌打到冠軍，不換桌"
+          : "距決賽桌還差 " + (spec.remain - 9).toLocaleString() +
+            " 人 · 本場一直播到冠軍產生，不切桌") +
+        "</span>";
   }
   function specBBText(amount) {
     var bb = specBlinds().bb;
@@ -20607,7 +20668,11 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     if (!kind) return "";
     var label = kind === "is-pro" ? "★ PRO" : kind === "is-special" ? "★ 特殊" : "名人";
     var title = pl.notable ? pl.notable.tag : label;
-    return '<span class="pf-spec-tag ' + kind + '" title="' + esc(title) + '">' + label + "</span>";
+    /* 手機名牌只留星號，名字不被徽章擠成省略號；完整身分長按頭像看 */
+    var labelHTML = kind === "is-celeb" ? label
+      : '★<span class="pf-spec-tag-word">' +
+        (kind === "is-pro" ? " PRO" : " 特殊") + "</span>";
+    return '<span class="pf-spec-tag ' + kind + '" title="' + esc(title) + '">' + labelHTML + "</span>";
   }
   function specDisplayName(pl) {
     if (specKindOf(pl) === "is-pro" && window.__proShortName) {
@@ -20774,6 +20839,14 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     return html;
   }
   function specBetPos(idx) {
+    /* 手機：下注區停在座位與桌心之間的安全帶，不壓公共牌／底池標籤 */
+    if (specIsMobile()) {
+      var mp = specSeatPos(idx);
+      var bx = mp[0] + (50 - mp[0]) * 0.37;
+      if (mp[0] < 35) bx += 3;
+      else if (mp[0] > 65) bx -= 3;
+      return [bx, mp[1] + (52 - mp[1]) * 0.37];
+    }
     if (specShownIdxs().length >= 9) return SPEC_BETS[idx] || [50, 57];
     var sp = specSeatPos(idx); /* 短桌：下注區在座位往桌心 42% 處 */
     return [sp[0] + (50 - sp[0]) * 0.42, sp[1] + (50 - sp[1]) * 0.42];
@@ -20785,9 +20858,10 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     var html = "";
     fx.seats.forEach(function (idx, si) {
       var bp = specBetPos(idx), potPos = specSeatPos(idx), sx = potPos[0], sy = potPos[1];
+      var potXY = specIsMobile() ? [50, 63] : [50, 57];
       var from, to;
-      if (fx.kind === "collect") { from = bp; to = [50, 57]; }
-      else if (fx.kind === "award") { from = [50, 57]; to = [sx, sy]; }
+      if (fx.kind === "collect") { from = bp; to = potXY; }
+      else if (fx.kind === "award") { from = potXY; to = [sx, sy]; }
       else { from = [sx, sy]; to = bp; }
       html += specChipFlyHTML(from[0].toFixed(1), from[1].toFixed(1), to[0].toFixed(1),
         to[1].toFixed(1), fx.kind === "award" ? 6 : 4,
@@ -21024,26 +21098,35 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
   }
   function spectateHTML() {
     if (!spec) startSpectate();
-    return '<div class="pf-spec-head"><span class="pf-le-live" style="background:#e74c3c;color:#fff;font-size:11px;font-weight:900;letter-spacing:.1em;border-radius:999px;padding:3px 10px">● LIVE</span>' +
-      "<h2>精選賽事牌桌 LIVE</h2>" +
-      '<span class="pf-tag pf-tag-gold" title="延遲播出說明">⏱ 延遲播出 · 上帝視角</span>' +
-      '<span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">' +
-      '<button class="pf-btn pf-btn-ghost pf-btn-sm" data-action="live-tts" aria-pressed="' +
-      (specTtsOn && !specSoundOff() ? "true" : "false") + '">' + specTtsLabel() + "</button>" +
-      '<button class="pf-btn pf-btn-ghost pf-btn-sm" data-action="live-voice-toggle" aria-haspopup="dialog">🎙 聲線設定</button>' +
-      '<button class="pf-btn pf-btn-ghost pf-btn-sm" data-action="live-comm-open" aria-haspopup="dialog">🎙 播報設定</button>' +
-      '<button class="pf-btn pf-btn-ghost pf-btn-sm" data-action="live-review" aria-haspopup="dialog">🃏 手牌回顧' +
-      (typeof specHandHistory !== "undefined" &&
-        specHandHistory.some(function (r) { return !r.marker; })
-        ? "（" + specHandHistory.filter(function (r) { return !r.marker; }).length + "）"
-        : "") + "</button>" +
-      '<button class="pf-btn pf-btn-ghost pf-btn-sm" data-action="live-lobby" aria-haspopup="dialog">🏆 賽事大廳</button>' +
-      '<button id="pf-spec-ff" class="pf-btn pf-btn-ghost pf-btn-sm" data-action="live-ff" title="快轉模擬中間手數到冠軍戰（剩 3 人）；已剩 3 人內則快轉到冠軍頒獎。淘汰、名次與獎金照常記錄。本手進行中按一次排定本手後快轉、再按一次立刻快轉">⏩ 快轉至冠軍戰</button>' +
-      '<button class="pf-btn pf-btn-gold pf-btn-sm" data-action="live-leave">離開旁觀</button></span></div>' +
-      '<details class="pf-spec-note"><summary>旁觀說明：<b>只能看、不能操作</b> · 延遲播出 · 上帝視角底牌與勝率全開（點開看完整說明）</summary><p>旁觀 AI 對戰實況：<b>只能看、不能操作牌局</b>，播報與每一步行動同步，<b>主播小麥＋賽評老炮</b>雙人對話解說關鍵行動與勝率變化（兩種聲線交替，語音可開關，主播與賽評的聲線、語速、音高、音量各自可調、可試聽並記住，跟隨音效總開關與總音量）。<b>延遲播出說明：</b>比照真實賽事直播，本桌標示延遲播出（每桌約 15–30 分鐘，見下方資訊列），避免底牌資訊即時外洩被利用；<b>上帝視角</b>顯示所有玩家底牌與即時勝率，只給旁觀者看，桌上 AI 看不到你的畫面、也不受影響。荷官會逐張發底牌到各座位翻開、公共牌逐張翻，蓋牌的底牌會飛回荷官處被收走，過牌／跟注／下注／加注／全下／棄牌都有放大常駐到本街結束的動作標籤（下注金額前也標明跟注或加注）與籌碼飛行動畫，桌面動作放慢、每步停頓看清再下一步。下注籌碼堆推在座位前方，底池籌碼堆在桌面中央。整個桌面與遊戲 9 人桌同一套樣式與比例：座位位置、橫式膠囊名牌（頭像、國旗、VIP 徽章、★PRO 金徽章、特殊玩家紅徽章與流光框、位置與莊家鈕在頭像上、時間銀行卡在籌碼量旁）、底牌與公共牌尺寸都一致；籌碼是遊戲同款面額堆，下注時從座位拋到下注區並有碰撞音，街道結束掃入底池、贏家收池有金光暈與浮動贏額，淘汰有印章特效，有人全下時主池／邊池分開顯示。音效（發牌／敲桌／籌碼／贏池）與遊戲牌桌共用同一套錄音。桌布、牌面與金額顯示（籌碼／BB）套用你的遊戲風格設定，座位／名牌／牌／籌碼比例與遊戲 9 人桌一致；每位選手有打牌風格（石頭／浪子／牆壁／老狐狸／小白，PRO 與特殊玩家用固定風格），參數實際影響決策，賽評會點出風格；強者還會依位置、籌碼深度、泡沫圈與桌上人數（短桌放寬）調整範圍，魚與跟注站幾乎不調整、保持原風格，主播與賽評會談這些調整，也會用上帝視角勝率與底池賠率點評每手打得正不正確（好棄／好跟／失誤）。本桌為模擬 AI 對戰，延遲為情境標示；導播切入決賽桌、決賽桌泡沫、泡沫圈或中後段後，就留在本桌把這一場一直播到冠軍產生：不切桌、不換場，淘汰者不再出現、剩餘人數只減不增，非決賽桌淘汰後併桌補位、決賽桌不補位且短桌打到冠軍頒獎（冠軍會在大廳公告），頒獎停留、不自動換場，按「下一場賽事」才手動切換賽事。頂欄「🃏 手牌回顧」可看已打完的每一手：每位玩家底牌與最佳五張、逐街行動、主池／邊池、起始／投入／贏得／淨輸贏（保留最近 60 筆），開啟時直播繼續播出。賽事數字照真實結構：總籌碼＝參賽人數×起始籌碼且守恆（決賽桌加總即全場總籌碼）、全場平均籌碼與盲注級別對應後期深度（決賽桌平均約 30BB）、盲注用該賽事結構表並依其升盲節奏上升，壓力持續增加到冠軍產生；不想等完整場可按「⏩ 快轉至冠軍戰」跳過中間手數（淘汰、名次、獎金照常記錄）直接看最後三人對決，再按一次快轉到冠軍頒獎（本手進行中再按一次則立刻快轉）。播報只講關鍵行動：垃圾棄牌、例行過牌與小跟注不播，語音跟不上實況時會丟棄過期句子、優先講最新行動，兩人對決時自動加速、縮短句子並丟棄過期台詞；播報框往上捲看舊播報時暫停自動捲，10 秒沒動回最新。點「🎙 播報設定」可切換完整／簡潔／只看關鍵，並開關時事閒聊、正確性點評與填充話題（記在本機）。點「🏆 賽事大廳」可看本場剩餘玩家、獎金分布與盲注結構。<b>長按玩家頭像</b>可看該選手的風格、簡介、參數與本桌數據。不扣費、不影響你的帳戶與成績。</p></details>' +
+    var rvInit = (typeof specHandHistory !== "undefined" &&
+        specHandHistory.some(function (r) { return !r.marker; }))
+      ? specHandHistory.filter(function (r) { return !r.marker; }).length : 0;
+    return '<div class="pf-spec-head"><span class="pf-le-live pf-spec-livebadge" style="background:#e74c3c;color:#fff;font-size:11px;font-weight:900;letter-spacing:.1em;border-radius:999px;padding:3px 10px">● LIVE</span>' +
+      '<h2 class="pf-spec-title">精選賽事牌桌 LIVE</h2>' +
+      '<span class="pf-tag pf-tag-gold pf-spec-delaytag" title="延遲播出說明">⏱ 延遲播出 · 上帝視角</span>' +
+      '<span class="pf-spec-controls">' +
+      '<button class="pf-btn pf-btn-ghost pf-btn-sm" data-action="live-tts" aria-label="' +
+      esc(specTtsLabel()) + '" title="' + esc(specTtsLabel()) + '" aria-pressed="' +
+      (specTtsOn && !specSoundOff() ? "true" : "false") + '">' +
+      specLS(esc(specTtsLabel()),
+        (specTtsOn && !specSoundOff() ? "🔊 語音開" : "🔇 語音關")) + "</button>" +
+      '<button class="pf-btn pf-btn-ghost pf-btn-sm" data-action="live-voice-toggle" aria-haspopup="dialog" aria-label="聲線設定">' +
+      specLS("🎙 聲線設定", "🎙 聲線") + "</button>" +
+      '<button class="pf-btn pf-btn-ghost pf-btn-sm" data-action="live-comm-open" aria-haspopup="dialog" aria-label="播報設定">' +
+      specLS("🎙 播報設定", "🎙 播報") + "</button>" +
+      '<button class="pf-btn pf-btn-ghost pf-btn-sm" data-action="live-review" aria-haspopup="dialog" aria-label="手牌回顧">' +
+      specLS("🃏 手牌回顧" + (rvInit ? "（" + rvInit + "）" : ""),
+        "🃏 回顧" + (rvInit ? "（" + rvInit + "）" : "")) + "</button>" +
+      '<button class="pf-btn pf-btn-ghost pf-btn-sm" data-action="live-lobby" aria-haspopup="dialog" aria-label="賽事大廳">' +
+      specLS("🏆 賽事大廳", "🏆 大廳") + "</button>" +
+      '<button id="pf-spec-ff" class="pf-btn pf-btn-ghost pf-btn-sm" data-action="live-ff" aria-label="快轉至冠軍戰" title="快轉模擬中間手數到冠軍戰（剩 3 人）；已剩 3 人內則快轉到冠軍頒獎。淘汰、名次與獎金照常記錄。本手進行中按一次排定本手後快轉、再按一次立刻快轉">' +
+      specLS("⏩ 快轉至冠軍戰", "⏩ 快轉") + "</button>" +
+      '<button class="pf-btn pf-btn-gold pf-btn-sm" data-action="live-leave" aria-label="離開旁觀">' +
+      specLS("離開旁觀", "離開") + "</button></span></div>" +
+      '<details class="pf-spec-note"><summary><span class="pf-spec-long">旁觀說明：<b>只能看、不能操作</b> · 延遲播出 · 上帝視角底牌與勝率全開（點開看完整說明）</span><span class="pf-spec-short">旁觀說明：<b>只能看</b> · 延遲播出 · 上帝視角 ▸</span></summary><p>旁觀 AI 對戰實況：<b>只能看、不能操作牌局</b>，播報與每一步行動同步，<b>主播小麥＋賽評老炮</b>雙人對話解說關鍵行動與勝率變化（兩種聲線交替，語音可開關，主播與賽評的聲線、語速、音高、音量各自可調、可試聽並記住，跟隨音效總開關與總音量）。<b>延遲播出說明：</b>比照真實賽事直播，本桌標示延遲播出（每桌約 15–30 分鐘，見下方資訊列），避免底牌資訊即時外洩被利用；<b>上帝視角</b>顯示所有玩家底牌與即時勝率，只給旁觀者看，桌上 AI 看不到你的畫面、也不受影響。荷官會逐張發底牌到各座位翻開、公共牌逐張翻，蓋牌的底牌會飛回荷官處被收走，過牌／跟注／下注／加注／全下／棄牌都有放大常駐到本街結束的動作標籤（下注金額前也標明跟注或加注）與籌碼飛行動畫，桌面動作放慢、每步停頓看清再下一步。下注籌碼堆推在座位前方，底池籌碼堆在桌面中央。整個桌面與遊戲 9 人桌同一套樣式與比例：座位位置、橫式膠囊名牌（頭像、國旗、VIP 徽章、★PRO 金徽章、特殊玩家紅徽章與流光框、位置與莊家鈕在頭像上、時間銀行卡在籌碼量旁）、底牌與公共牌尺寸都一致；籌碼是遊戲同款面額堆，下注時從座位拋到下注區並有碰撞音，街道結束掃入底池、贏家收池有金光暈與浮動贏額，淘汰有印章特效，有人全下時主池／邊池分開顯示。音效（發牌／敲桌／籌碼／贏池）與遊戲牌桌共用同一套錄音。桌布、牌面與金額顯示（籌碼／BB）套用你的遊戲風格設定，座位／名牌／牌／籌碼比例與遊戲 9 人桌一致；每位選手有打牌風格（石頭／浪子／牆壁／老狐狸／小白，PRO 與特殊玩家用固定風格），參數實際影響決策，賽評會點出風格；強者還會依位置、籌碼深度、泡沫圈與桌上人數（短桌放寬）調整範圍，魚與跟注站幾乎不調整、保持原風格，主播與賽評會談這些調整，也會用上帝視角勝率與底池賠率點評每手打得正不正確（好棄／好跟／失誤）。本桌為模擬 AI 對戰，延遲為情境標示；導播切入決賽桌、決賽桌泡沫、泡沫圈或中後段後，就留在本桌把這一場一直播到冠軍產生：不切桌、不換場，淘汰者不再出現、剩餘人數只減不增，非決賽桌淘汰後併桌補位、決賽桌不補位且短桌打到冠軍頒獎（冠軍會在大廳公告），頒獎停留、不自動換場，按「下一場賽事」才手動切換賽事。頂欄「🃏 手牌回顧」可看已打完的每一手：每位玩家底牌與最佳五張、逐街行動、主池／邊池、起始／投入／贏得／淨輸贏（保留最近 60 筆），開啟時直播繼續播出。賽事數字照真實結構：總籌碼＝參賽人數×起始籌碼且守恆（決賽桌加總即全場總籌碼）、全場平均籌碼與盲注級別對應後期深度（決賽桌平均約 30BB）、盲注用該賽事結構表並依其升盲節奏上升，壓力持續增加到冠軍產生；不想等完整場可按「⏩ 快轉至冠軍戰」跳過中間手數（淘汰、名次、獎金照常記錄）直接看最後三人對決，再按一次快轉到冠軍頒獎（本手進行中再按一次則立刻快轉）。播報只講關鍵行動：垃圾棄牌、例行過牌與小跟注不播，語音跟不上實況時會丟棄過期句子、優先講最新行動，兩人對決時自動加速、縮短句子並丟棄過期台詞；播報框往上捲看舊播報時暫停自動捲，10 秒沒動回最新。點「🎙 播報設定」可切換完整／簡潔／只看關鍵，並開關時事閒聊、正確性點評與填充話題（記在本機）。點「🏆 賽事大廳」可看本場剩餘玩家、獎金分布與盲注結構。<b>長按玩家頭像</b>可看該選手的風格、簡介、參數與本桌數據。不扣費、不影響你的帳戶與成績。</p></details>' +
       '<div class="pf-spec-meta" id="pf-spec-meta"></div>' +
       '<div class="pf-spec-grid"><div id="pf-spec-body"></div>' +
-      '<section class="pf-spec-logbox" aria-label="實況播報"><h3>🎙 實況播報（與牌局同步）</h3>' +
+      '<section class="pf-spec-logbox" aria-label="實況播報"><h3><span class="pf-spec-long">🎙 實況播報（與牌局同步）</span><span class="pf-spec-short">🎙 實況播報</span><span class="pf-spec-log-sub">主播小麥 × 賽評老炮</span></h3>' +
       '<div class="pf-spec-log" id="pf-spec-log" aria-live="off"></div></section></div>' +
       '<div id="pf-spec-lobby"></div>';
   }
@@ -21055,17 +21138,21 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
       var rvCount = specHandHistory.filter(function (r) {
         return !r.marker;
       }).length;
-      rvBtn.textContent = "🃏 手牌回顧" + (rvCount ? "（" + rvCount + "）" : "");
+      rvBtn.innerHTML = specLS(
+        "🃏 手牌回顧" + (rvCount ? "（" + rvCount + "）" : ""),
+        "🃏 回顧" + (rvCount ? "（" + rvCount + "）" : ""));
     }
     var ffBtn = document.getElementById("pf-spec-ff");
     if (ffBtn) {
       if (spec.award) {
         ffBtn.setAttribute("data-action", "live-next");
-        ffBtn.textContent = "🎬 下一場賽事";
+        ffBtn.innerHTML = specLS("🎬 下一場賽事", "🎬 下一場");
+        ffBtn.setAttribute("aria-label", "下一場賽事");
         ffBtn.title = "冠軍頒獎停留中，不自動換桌；按此手動切到下一場賽事";
       } else {
         ffBtn.setAttribute("data-action", "live-ff");
-        ffBtn.textContent = "⏩ 快轉至冠軍戰";
+        ffBtn.innerHTML = specLS("⏩ 快轉至冠軍戰", "⏩ 快轉");
+        ffBtn.setAttribute("aria-label", "快轉至冠軍戰");
         ffBtn.title = "快轉模擬中間手數到冠軍戰（剩 3 人）；已剩 3 人內則快轉到冠軍頒獎。淘汰、名次與獎金照常記錄。本手進行中按一次排定本手後快轉、再按一次立刻快轉";
       }
     }
@@ -22277,13 +22364,13 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
         }
         var usedNames = {};
         tableAlive.forEach(function (pl) { usedNames[pl.name] = true; });
-        var pool = SIM_NAMES.concat(SPEC_NOTABLE.map(function (n) { return n.name; }));
+        var namePool = SIM_NAMES.concat(SPEC_NOTABLE.map(function (n) { return n.name; }));
         var otherCount = Math.min(10, Math.max(0, R - tableAlive.length));
         for (var lk = 0; lk < otherCount; lk++) {
           var lname = null;
           for (var lt = 0; lt < 60 && !lname; lt++) {
-            var cand = pool[Math.floor(seededRand(
-              (specSession ? specSession.id : "live") + "|leader|" + lk + "|" + lt) * pool.length)];
+            var cand = namePool[Math.floor(seededRand(
+              (specSession ? specSession.id : "live") + "|leader|" + lk + "|" + lt) * namePool.length)];
             if (!usedNames[cand] && !specNameEliminated(cand)) lname = cand;
           }
           if (!lname) break;
@@ -30639,6 +30726,223 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
         font-variant-numeric:tabular-nums}
       .bc-pro{color:#f0d060;font-weight:900}
       .bc-special{color:#ff8a7a;font-weight:900}
+    </style>
+    <style>
+      /* ===== 手機版 LIVE 整體重排（一屏、不遮擋、播報看得夠） =====
+         高度分配：控制兩列＋說明一行＋賽事資訊三列固定在上方，
+         剩下高度牌桌約六成、實況播報約四成；不再靠整頁捲動找內容。
+         桌上重複資訊（大型動作字、棄牌／盲注氣泡、徽章文字、底池標籤）
+         在手機讓位，關鍵資訊改由名牌、下注標籤與播報各講一次。 */
+      .pf-spec-controls{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+      .pf-spec-short{display:none}
+      .pf-spec-log-sub{display:none}
+      @media(max-width:640px){
+        .pf-spec-long{display:none!important}
+        .pf-spec-short{display:inline}
+        .pf-wrap:has(.pf-spec-grid){
+          height:calc(100dvh - 42px);min-height:0;overflow:hidden;
+          padding:0 8px calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+        /* 控制：LIVE＋七個功能排成整齊兩列，不再三列換行 */
+        .pf-spec-head{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+          gap:6px;margin:6px 0 5px;align-items:stretch}
+        .pf-spec-title{position:absolute;width:1px;height:1px;overflow:hidden;
+          clip-path:inset(50%);white-space:nowrap}
+        .pf-spec-delaytag{display:none}
+        .pf-spec-controls{display:contents}
+        .pf-spec-livebadge{display:flex;align-items:center;justify-content:center;
+          min-height:32px;padding:0 6px!important}
+        .pf-spec-head .pf-btn-sm{min-width:0;min-height:32px;
+          padding:5px 3px!important;font-size:12px!important;line-height:1.15;
+          white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .pf-spec-note{margin:0 0 5px;font-size:11px;line-height:1.35}
+        .pf-spec-note:not([open]){height:20px;overflow:hidden}
+        .pf-spec-note summary{padding:1px 2px;line-height:1.35}
+        .pf-wrap:has(.pf-spec-grid){position:relative}
+        .pf-wrap:has(.pf-spec-note[open]){padding-top:25px}
+        .pf-spec-note[open]{position:absolute;left:8px;right:8px;top:122px;z-index:80;
+          max-height:52dvh;background:rgba(12,33,23,.97);
+          border:1px solid rgba(212,175,55,.5);border-radius:12px;padding:7px 9px;
+          box-shadow:0 18px 44px rgba(0,0,0,.6)}
+        /* 賽事資訊：三列重點欄位，完整版仍在桌機與賽事大廳 */
+        .pf-spec-meta{display:grid;grid-template-columns:1.55fr .9fr 1.1fr;
+          gap:4px;margin:0 0 6px;font-size:10.5px;line-height:1.35}
+        .pf-spec-meta-item{min-width:0;white-space:nowrap;overflow:hidden;
+          text-overflow:ellipsis;background:rgba(255,255,255,.055);
+          box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);
+          border-radius:8px;padding:3px 6px}
+        .pf-spec-meta-item.is-event{grid-column:1/-1;font-size:12px;
+          padding:4px 8px;background:rgba(212,175,55,.13);
+          box-shadow:inset 0 0 0 1px rgba(212,175,55,.35)}
+        .pf-spec-meta-item.is-action,.pf-spec-meta-item.is-table{display:none}
+        /* 牌桌／播報高度比例 */
+        .pf-spec-grid{gap:7px;min-height:0}
+        #pf-spec-body{flex:1.7 1 0;min-height:292px;padding:7px 0 10px}
+        .pf-spec-logbox{flex:1 1 0;min-height:154px;padding:8px 10px 9px;
+          border-radius:15px}
+        .pf-spec-logbox h3{display:flex;align-items:baseline;gap:8px;
+          margin:0 0 6px;font-size:14px}
+        .pf-spec-log-sub{display:inline;margin-left:auto;font-size:10.5px;
+          color:#9db8ab;font-weight:700;white-space:nowrap}
+        .pf-spec-log{font-size:13.5px;line-height:1.55;gap:6px;padding-right:2px}
+        .pf-spec-log>div{overflow-wrap:anywhere}
+        .pf-spec-log .is-host,.pf-spec-log .is-pundit{padding:6px 9px;border-radius:11px}
+        /* 牌桌本體：座位用最終尺寸，不再被容器查詢縮到看不清 */
+        .pf-spec-table{width:100%;border-width:6px;border-radius:44%/40%;
+          --spec-deck-y:48px;--spec-hole-dy:-20px;--spec-board-y:calc(43% + 34px)}
+        .pf-spec-table::before{inset:7px;border-radius:44%/40%}
+        .pf-spec-table .pf-spec-seat,
+        body.pf-screen-compact .pf-spec-table .pf-spec-seat{
+          width:112px;height:64px;transform:translate(-50%,-50%)}
+        .pf-spec-center{top:43%;width:min(62%,240px);
+          transform:translate(-50%,-50%)}
+        .pf-spec-potrow{flex-direction:column;gap:3px}
+        .pf-spec-pot{font-size:12.5px;padding:2px 10px}
+        .pf-spec-street{font-size:10px;padding:1px 7px}
+        .pf-spec-board{gap:3px;margin-top:5px}
+        .pf-spec-board .pf-spec-card{width:33px;height:47px;border-radius:5px}
+        .pf-spec-board .pf-spec-card-rank{font-size:11px}
+        .pf-spec-board .pf-spec-card-corner{top:14px;font-size:10px}
+        .pf-spec-board .pf-spec-card-suit{font-size:19px}
+        .pf-spec-board .pf-spec-card.is-bigcard .pf-spec-card-rank{font-size:20px}
+        .pf-spec-board .pf-spec-card.is-bigcard .pf-spec-card-corner{font-size:16px}
+        .pf-spec-sidepots{margin-top:4px;gap:4px}
+        .pf-spec-sidepot{font-size:10.5px;padding:1px 7px}
+        .pf-spec-sidepot .pf-spec-bb{display:none}
+        .pf-spec-potchip{top:63%;transform:translate(-50%,-50%) scale(.68)}
+        .pf-spec-potchip-label{display:none}
+        /* 名牌與底牌 */
+        .pf-spec-hole{height:30px}
+        .pf-spec-hole .pf-spec-card{width:23px;height:32px;margin-left:-7px}
+        .pf-spec-hole .pf-spec-card:first-child{margin-left:0}
+        .pf-spec-hole .pf-spec-card-rank{font-size:9.5px;left:2px}
+        .pf-spec-hole .pf-spec-card-corner{top:11px;font-size:8.5px;left:2px}
+        .pf-spec-hole .pf-spec-card-suit{font-size:14px}
+        .pf-spec-hole .pf-spec-card.is-bigcard .pf-spec-card-rank{font-size:14px}
+        .pf-spec-hole .pf-spec-card.is-bigcard .pf-spec-card-corner{font-size:12px}
+        .pf-spec-plate{height:32px;margin-top:2px;gap:4px;padding:2px 7px 2px 2px}
+        .pf-spec-ava-wrap{width:25px;height:25px}
+        .pf-spec-ava{font-size:14px}
+        .pf-spec-vippos{left:-7px;top:-4px;transform:scale(.72);transform-origin:left top}
+        .pf-spec-pos{bottom:-5px;font-size:8px;height:13px;line-height:13px;padding:0 4px}
+        .pf-spec-dealer{right:-5px;top:-5px;width:16px;height:16px;font-size:9px}
+        .pf-spec-leader-crown{top:-10px;font-size:12px}
+        .pf-spec-name{font-size:10px;gap:3px}
+        .pf-spec-name svg{width:12px}
+        .pf-spec-tag{font-size:7.5px;padding:0 4px;line-height:14px}
+        .pf-spec-tag-word{display:none}
+        .pf-spec-tag.is-celeb,.pf-spec-persona,.pf-spec-tag.is-allin,
+        .pf-spec-tag.is-busted,.pf-spec-tag.is-chip-leader{display:none}
+        .pf-spec-stack{font-size:9.5px;gap:3px}
+        .pf-spec-bb{font-size:8px;padding:0 4px}
+        .pf-spec-winamt{font-size:9px;padding:0 5px}
+        /* 浮動標籤分區：重複的大字與棄牌氣泡不遮牌面 */
+        .pf-spec-actionfx{display:none!important}
+        .pf-spec-bubble{font-size:10.5px;top:-23px;padding:2px 7px}
+        .pf-spec-bubble.is-fold,.pf-spec-bubble.is-blind{display:none}
+        .pf-spec-bubble.is-allin{font-size:11px;padding:3px 9px}
+        .pf-spec-thinking{bottom:-25px;font-size:9.5px;padding:1px 7px}
+        .pf-spec-eq{right:4px;bottom:-8px;font-size:9px;padding:1px 6px}
+        .pf-spec-clock{left:36px;right:7px;top:-2px}
+        .pf-spec-winfly{top:-46px;font-size:11px;padding:2px 9px}
+        .pf-spec-buststamp{font-size:14px}
+        .pf-spec-seatin{top:9.5%;font-size:11px;padding:4px 10px;max-width:94%}
+        /* 下注：籌碼堆縮小、標籤只留動作與金額 */
+        .pf-spec-bet{font-size:10px;padding:1px 7px}
+        .pf-spec-betact{margin-right:3px}
+        .pf-spec-betact.is-blind{display:none}
+        .pf-spec-bet .pf-spec-bb{display:none}
+        .pf-spec-betwrap .pf-spec-pile2{transform:scale(.78);
+          transform-origin:bottom center;margin:-5px 0 -7px}
+        .pf-spec-chipfly{width:15px;height:15px}
+        .pf-spec-chipfly.is-allin{width:17px;height:17px}
+        /* 荷官小安收進上方中央空位，牌堆不壓上方兩座名牌 */
+        .pf-spec-deck{top:48px;z-index:2;transform:translate(-50%,-50%)}
+        .pf-spec-deck::before{width:38px;height:38px;transform:translate(-50%,-62%)}
+        .pf-spec-deckstack{width:22px;height:31px;translate:0 2px}
+        .pf-spec-decklabel{display:none}
+        .pf-spec-fly{width:23px;height:32px;--ox:-8px}
+        .pf-spec-fly.is-c1{--ox:8px}
+        .pf-spec-fly.is-board{width:33px;height:47px}
+        @keyframes specFlyToSeat{
+          0%{left:50%;top:48px;opacity:0;transform:translate(-50%,-50%) rotate(-16deg) scale(.8)}
+          14%{opacity:1}
+          82%{opacity:1}
+          100%{left:calc(var(--tx) + var(--ox));top:calc(var(--ty) + var(--spec-hole-dy));opacity:0;
+            transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(1)}}
+        @keyframes specFlyToBoard{
+          0%{left:50%;top:48px;opacity:0;transform:translate(-50%,-50%) rotate(-12deg) scale(.82)}
+          16%{opacity:1}
+          82%{opacity:1}
+          100%{left:calc(50% + var(--bx,0px));top:var(--spec-board-y);opacity:0;
+            transform:translate(-50%,-50%) rotate(0deg) scale(1)}}
+        @keyframes specMuckToDeck{
+          0%{left:calc(var(--tx) + var(--ox));top:calc(var(--ty) + var(--spec-hole-dy));opacity:1;
+            transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(1)}
+          78%{opacity:1}
+          100%{left:50%;top:48px;opacity:0;
+            transform:translate(-50%,-50%) rotate(14deg) scale(.78)}}
+        /* 轉播圖卡／頒獎改貼桌底，不整片蓋住公共牌 */
+        .pf-spec-distpop{top:auto;bottom:8px;width:94%;max-height:58%;
+          overflow-y:auto;padding:9px 11px 8px;transform:translateX(-50%);animation:none}
+        .pf-spec-distcols{gap:10px;grid-template-columns:1.25fr .9fr}
+        .pf-spec-distrow{font-size:11.5px}
+        .pf-spec-award{top:auto;bottom:8px;width:94%;max-height:72%;
+          overflow-y:auto;transform:translateX(-50%);animation:none}
+      }
+      /* 矮手機：先收說明與第三列資訊，牌桌和播報仍完整一屏 */
+      @media(max-width:640px) and (max-height:700px){
+        .pf-spec-note{display:none}
+        .pf-spec-meta-item.is-time,.pf-spec-meta-item.is-viewers,
+        .pf-spec-meta-item.is-delay{display:none}
+        #pf-spec-body{min-height:272px}
+        .pf-spec-logbox{min-height:140px}
+      }
+      @media(max-width:640px) and (max-height:600px){
+        .pf-spec-head{gap:5px;margin-top:4px}
+        .pf-spec-livebadge,.pf-spec-head .pf-btn-sm{min-height:28px}
+        .pf-spec-meta{margin-bottom:4px}
+        .pf-spec-meta-item{padding:2px 6px}
+        #pf-spec-body{flex:1.45 1 0;min-height:248px;padding:5px 0 8px}
+        .pf-spec-logbox{min-height:132px}
+        .pf-spec-table .pf-spec-seat,
+        body.pf-screen-compact .pf-spec-table .pf-spec-seat{
+          transform:translate(-50%,-50%) scale(.92)}
+        .pf-spec-center{transform:translate(-50%,-50%) scale(.94)}
+      }
+      /* 橫向手機：牌桌與播報左右並排，控制與資訊壓成上方兩列 */
+      @media(min-width:641px) and (max-height:560px){
+        .pf-spec-long{display:none!important}
+        .pf-spec-short{display:inline}
+        .pf-wrap:has(.pf-spec-grid){height:calc(100dvh - 42px);min-height:0;
+          overflow:hidden;padding:0 10px 8px}
+        .pf-spec-head{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));
+          gap:6px;margin:6px 0 5px;align-items:stretch}
+        .pf-spec-title{position:absolute;width:1px;height:1px;overflow:hidden;
+          clip-path:inset(50%);white-space:nowrap}
+        .pf-spec-delaytag,.pf-spec-note{display:none}
+        .pf-spec-controls{display:contents}
+        .pf-spec-livebadge{display:flex;align-items:center;justify-content:center;min-height:30px}
+        .pf-spec-head .pf-btn-sm{min-width:0;min-height:30px;padding:4px 4px!important;
+          font-size:12px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .pf-spec-meta{display:grid;grid-template-columns:1.6fr 1.4fr 1fr 1fr;
+          gap:4px;margin:0 0 6px;font-size:11px;line-height:1.35}
+        .pf-spec-meta-item{min-width:0;white-space:nowrap;overflow:hidden;
+          text-overflow:ellipsis;background:rgba(255,255,255,.055);
+          box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);border-radius:8px;padding:3px 7px}
+        .pf-spec-meta-item.is-time,.pf-spec-meta-item.is-viewers,
+        .pf-spec-meta-item.is-delay,.pf-spec-meta-item.is-action,
+        .pf-spec-meta-item.is-table{display:none}
+        .pf-spec-grid{flex-direction:row;gap:8px;min-height:0}
+        #pf-spec-body{flex:1.7 1 0;min-width:0;min-height:0;padding:6px 0 8px}
+        .pf-spec-logbox{flex:1 1 0;min-width:0;min-height:0;padding:8px 10px}
+        .pf-spec-logbox h3{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;font-size:14px}
+        .pf-spec-log-sub{display:inline;margin-left:auto;font-size:10.5px;color:#9db8ab;font-weight:700}
+        .pf-spec-log{font-size:13px;line-height:1.55;gap:6px}
+        .pf-spec-actionfx{display:none!important}
+        .pf-spec-bubble.is-fold,.pf-spec-bubble.is-blind{display:none}
+        .pf-spec-table .pf-spec-seat{transform:translate(-50%,-50%) scale(.78)}
+        .pf-spec-center{transform:translate(-50%,-50%) scale(.86)}
+      }
     </style>
   </body>
 </html>
