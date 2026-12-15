@@ -1614,9 +1614,10 @@ function proRiverBluffCatch(t,e,a,n,pot,callAmt,oppCount){
   /* 牆壁／小白／懶毛保留跟注站黏性：抓詐唬牌面對大注仍多半跟，
      但不再 100% 照單全收，過牌加注全下與超大注時明顯收斂。 */
   var stickyFloor=0;
-  if(!n.isPro&&(n.key==="wall"||n.key==="fish")
-    &&tier!=="high"&&tier!=="bottom"&&tier!=="boardpair"){
+  if(!n.isPro&&(n.key==="wall"||n.key==="fish")){
     stickyFloor=specialBase==="懶毛"?0.85:n.key==="wall"?0.82:0.68;
+    if(tier==="high"||tier==="bottom"||tier==="boardpair")
+      stickyFloor*=0.55; /* 高牌／底對黏性打折，不再照單全收也不全棄 */
     stickyFloor-=Math.max(0,need-0.30)*1.1+(checkRaise?0.18:0)
       +(t.street==="turn"?0.04:0);
     stickyFloor=Math.max(0.12,stickyFloor);
@@ -2075,7 +2076,7 @@ function pfRangeDecision(ctx){
       +(curBB-2.2)*0.045+icmShift+spShift+tableShift*0.7+anteShift;
     /* P1：石頭／Hellmuth／龜頭大盲防守放寬——緊型玩家在大盲
        已投入且關門行動，對後位開池不該守得比均衡還緊。 */
-    if(tight>=0.8)contThr-=openerH>=0.8?0.018:0.012;
+    if(tight>=0.8)contThr-=(openerH>=0.8?0.018:0.012)*(agg<0.6?0.45:1);
   }else if(pos==="SB"){
     contThr=0.735-openerH*0.13+tightShift-(stick-0.48)*0.04
       +(curBB-2.2)*0.04+icmShift+spShift+tableShift*0.7;
