@@ -1292,7 +1292,7 @@ window.__personaWeightsForOnline=personaWeightsForOnline;
 window.__cashStakeScore=cashStakeScore;
 window.__cashFishGradientWeights=cashFishGradientWeights;
 window.__pickPersonaKey=pickPersonaKey;
-function D2(){return pickPersonaKey(PERSONA_WEIGHT_TIERS.base)}function lg(t){let e=t.length>=1?t:xe.map((a)=>a.key);return{opponentKeys:e.map((a)=>a===Je||a===Le?D2():a),hiddenSeats:e.map((a)=>a===Le)}}function wc(t,e={}){let a=Math.max(1,Math.round(e.startingStack??N2)),l=(e.opponentKeys&&e.opponentKeys.length>=1?e.opponentKeys:xe.map((f)=>f.key)).map(R2),i=l.map((f,m)=>e.hiddenSeats?.[m]===!0),s=i.filter(Boolean).length,c=new Map;l.forEach((f,m)=>{if(!i[m])c.set(f.key,(c.get(f.key)??0)+1)});let u=new Map,o=0,h=[Jf(0,(function(){try{return localStorage.getItem("allin-session-v1")||"你"}catch(e){return "你"}})(),!0,null,t),...l.map((f,m)=>{let v=e.opponentAvatars?.[m]??null,S=e.opponentNames?.[m]??null;if(i[m]){o+=1;let p=S??(s>1?`神秘客${o}`:"神秘客");return Jf(m+1,p,!1,f,a,!0,v)}let T=(u.get(f.key)??0)+1;u.set(f.key,T);let d=S??((c.get(f.key)??0)>1?`${f.name}${T}`:f.name);return Jf(m+1,d,!1,f,a,!1,v)})];h.slice(1).forEach((pl)=>{if(typeof assignTopUpHabit==="function")assignTopUpHabit(pl,true);if(typeof assignRhythm==="function")assignRhythm(pl,true)});let g=e.bigBlind??eg;return{phase:"idle",street:"preflop",mode:e.mode??"cash",startingStack:a,smallBlind:e.smallBlind??tg,bigBlind:g,levelIndex:e.levelIndex??0,bbAnte:e.mode!=="cash"&&e.bbAnte!==!1,bbAnteAmount:0,players:h,board:[],deck:[],button:h.length-1,currentBet:0,minRaise:g,toAct:null,handNumber:0,log:[],winners:[],resultText:"",heroNet:0,showdown:!1}}function Pf(t){return JSON.parse(JSON.stringify(t))}function ur(t,e){let a=Math.min(e,t.stack);if(t.stack-=a,t.bet+=a,t.totalBet+=a,t.stack===0)t.allIn=!0;return a}function ig(t,e,a={}){let n=Pf(t),l=n.players.length;if(a.mode)n.mode=a.mode;if(a.startingStack)n.startingStack=Math.max(1,Math.round(a.startingStack));if(a.smallBlind)n.smallBlind=a.smallBlind;if(a.bigBlind)n.bigBlind=a.bigBlind;if(a.levelIndex!==void 0)n.levelIndex=a.levelIndex;if(a.bbAnte!==void 0)n.bbAnte=a.bbAnte;n.bbAnteAmount=n.mode==="tournament"&&n.bbAnte!==!1?n.bigBlind:0;n.handNumber+=1,n.phase="betting",n.street="preflop",n.board=[],n.winners=[],n.resultText="",n.heroNet=0,n.showdown=!1,n.voluntaryShow=null,n.log=[n.mode==="tournament"?`— 第 ${n.handNumber} 手開始（Lv${n.levelIndex+1} 盲注 ${n.smallBlind}/${n.bigBlind}${n.bbAnteAmount?`＋大盲底注 ${n.bbAnteAmount}`:""}）—`:`— 第 ${n.handNumber} 手開始 —`];for(let v of n.players){if(v.bet=0,v.totalBet=0,v.anteBet=0,v.hole=[],v.folded=!1,v.allIn=!1,v.hasActed=!1,v.canRaise=!0,v.lastAction=null,v.winnings=0,v.revealedHand=null,v.isHero)v.stack=e;if(n.mode==="tournament"){if(v.eliminated=v.stack<=0,v.eliminated)v.folded=!0,v.stack=0}else if(v.emptySeat){v.eliminated=!0,v.folded=!0,v.stack=0,v.hole=[]}else if(v.eliminated=!!(v.isHero&&v.sittingOut),v.folded=!!(v.isHero&&v.sittingOut),!v.isHero&&v.stack<=0){v.stack=Math.max(v.stack,n.startingStack),n.log.push(`${v.name} 再買入到 ${window.__fmtAmt(v.stack)}`)}}let i=Sc(n);if(i.length<2)return n.phase="idle",n.toAct=null,n;let s=n.button;for(let v=1;v<=l;v++){let S=n.players[(n.button+v)%l];if(S&&!S.eliminated){s=S.id;break}}n.button=s;let c=i.findIndex((v)=>v.id===s),u=(v)=>i[(c+v)%i.length],o=i.length===2,h=o?u(0):u(1),g=o?u(1):u(2),f=o?u(0):u(3),m=E2();for(let v=0;v<2;v++)for(let S=1;S<=i.length;S++){let T=u(S),d=m.pop();if(d)T.hole.push(d)}n.deck=m;ur(h,n.smallBlind);h.lastAction=`小盲 ${window.__fmtAmt(h.bet)}`;n.log.push(`${h.name} 下小盲 ${window.__fmtAmt(h.bet)}`);if(n.bbAnteAmount>0){let antePaid=Math.min(n.bbAnteAmount,g.stack);g.stack-=antePaid;g.anteBet=antePaid;if(g.stack===0)g.allIn=!0}ur(g,n.bigBlind);g.lastAction=g.anteBet>0?`大盲 ${window.__fmtAmt(g.bet)}＋底注 ${window.__fmtAmt(g.anteBet)}`:`大盲 ${window.__fmtAmt(g.bet)}`;n.log.push(`${g.name} 下大盲 ${window.__fmtAmt(g.bet)}${g.anteBet>0?`，另付大盲底注 ${window.__fmtAmt(g.anteBet)}（死錢進底池）`:""}`);n.currentBet=n.bigBlind;n.minRaise=n.bigBlind;n.toAct=Ff(n,f.id);if(n.toAct===null)sg(n);return n}function td(t){return t.players.filter((e)=>!e.folded&&!e.eliminated)}function rg(t){return t.players.filter((e)=>!e.folded&&!e.allIn&&!e.eliminated)}function _2(t,e){return!e.folded&&!e.allIn&&!e.eliminated&&(!e.hasActed||e.bet<t.currentBet)}function Ff(t,e){let a=t.players.length;for(let n=0;n<a;n++){let l=t.players[(e+n)%a];if(l&&_2(t,l))return l.id}return null}function L2(t){let e=rg(t);if(e.length===0)return!0;if(e.length===1){let a=e[0];return!!a&&a.bet>=t.currentBet}return e.every((a)=>a.hasActed&&a.bet===t.currentBet)}function ed(t,e){let a=Pf(t);if(a.phase!=="betting"||a.toAct===null)return a;let n=a.players[a.toAct];if(!n||n.folded||n.allIn)return a;let l=Math.min(a.currentBet-n.bet,n.stack);switch(e.type){case"fold":{n.folded=!0,n.lastAction="棄牌",a.log.push(`${n.name} 棄牌`);break}case"check":{if(l>0)return t;n.lastAction="過牌",a.log.push(`${n.name} 過牌`);break}case"call":{if(l<=0)n.lastAction="過牌",a.log.push(`${n.name} 過牌`);else ur(n,l),n.lastAction=n.allIn?`All-in 跟注 ${window.__fmtAmt(n.bet)}`:`跟注 ${n.bet}`,a.log.push(`${n.name} ${n.allIn?"All-in ":""}跟注到 ${window.__fmtAmt(n.bet)}`);break}case"raise":{let i=n.bet+n.stack,s=Math.min(Math.max(e.raiseTo,a.currentBet),i);if(s<=a.currentBet){if(l>0)ur(n,l);n.lastAction=n.allIn?`All-in ${window.__fmtAmt(n.bet)}`:`跟注 ${window.__fmtAmt(n.bet)}`,a.log.push(`${n.name} 跟注到 ${window.__fmtAmt(n.bet)}`);break}let c=s-a.currentBet,u=a.currentBet>0;if(ur(n,s-n.bet),n.lastAction=n.allIn?`All-in ${window.__fmtAmt(n.bet)}`:u?`加注到 ${window.__fmtAmt(n.bet)}`:`下注 ${window.__fmtAmt(n.bet)}`,a.log.push(`${n.name} ${n.allIn?"All-in ":u?"加注到 ":"下注 "}${window.__fmtAmt(n.bet)}`),c>=a.minRaise){a.minRaise=c;for(let o of a.players)if(o.id!==n.id&&!o.folded&&!o.allIn)o.canRaise=!0}a.currentBet=s;break}}return n.hasActed=!0,n.canRaise=!1,sg(a,n.id),a}function sg(t,e){let a=td(t);if(a.length===1&&a[0]){U2(t,a[0]);return}if(!L2(t)){let n=e!==void 0?(e+1)%t.players.length:(t.button+1)%t.players.length;if(t.toAct=Ff(t,n),t.toAct!==null)return}if(t.toAct=null,t.street==="river"){og(t);return}if(cg(t),rg(t).length<=1)t.phase="runout",t.toAct=null;else if(t.phase="betting",t.toAct=Ff(t,(t.button+1)%t.players.length),t.toAct===null)t.phase="runout"}function cg(t){for(let e of t.players)if(e.bet=0,e.hasActed=!1,e.canRaise=!0,!e.folded)e.lastAction=null;if(t.currentBet=0,t.minRaise=t.bigBlind,t.street==="preflop"){t.street="flop";for(let e=0;e<3;e++){let a=t.deck.pop();if(a)t.board.push(a)}}else if(t.street==="flop"){t.street="turn";let e=t.deck.pop();if(e)t.board.push(e)}else if(t.street==="turn"){t.street="river";let e=t.deck.pop();if(e)t.board.push(e)}t.log.push(`${If[t.street]}：${xc(t.board)}（底池 ${window.__fmtAmt(dr(t))}）`)}function ug(t){let e=Pf(t);if(e.phase!=="runout")return e;if(e.street==="river")return og(e),e;return cg(e),e}function ad(t){let e=[...new Set(t.map((l)=>l.totalBet).filter((l)=>l>0))].sort((l,i)=>l-i),a=[],n=0,refunds=[];for(let li=0;li<e.length;li++){let l=e[li],i=t.filter((u)=>u.totalBet>=l),s=(l-n)*i.length,c=i.filter((u)=>!u.folded).map((u)=>u.id);if(s>0){if(li===e.length-1&&i.length===1&&!i[0].folded)refunds.push({playerId:i[0].id,amount:s});else if(c.length===0){if(a.length)a[a.length-1].amount+=s;else a.push({amount:s,eligibleIds:t.filter((u)=>!u.folded).map((u)=>u.id)})}else a.push({amount:s,eligibleIds:c})}n=l}let ante=t.reduce((sum,pl)=>sum+(pl.anteBet||0),0);if(ante>0){if(a.length===0)a.push({amount:0,eligibleIds:t.filter((pl)=>!pl.folded).map((pl)=>pl.id)});a[0].amount+=ante;let payer=t.find((pl)=>(pl.anteBet||0)>0&&!pl.folded);if(payer&&!a[0].eligibleIds.includes(payer.id))a[0].eligibleIds.push(payer.id)}a.refunds=refunds;return a}function U2(t,e){let a=dr(t),second=t.players.filter((u)=>u.id!==e.id).reduce((mx,u)=>Math.max(mx,u.totalBet||0),0),refund=Math.max(0,(e.totalBet||0)-second),win=a-refund;e.stack+=a,e.winnings=win,t.phase="handOver",t.toAct=null,t.showdown=!1,t.winners=[{playerId:e.id,name:e.name,amount:win,handName:null}];let n=t.players[0];t.heroNet=(n?.winnings??0)+(n&&n.id===e.id?refund:0)-(n?.totalBet??0)-(n?.anteBet??0),t.resultText=`${e.name} 贏下底池 ${window.__fmtAmt(win)}（其他人棄牌）`+(refund>0?`，未被跟注的 ${window.__fmtAmt(refund)} 退回`:""),t.log.push(t.resultText)}function og(t){t.phase="handOver",t.toAct=null,t.showdown=!0;let e=ad(t.players),a=new Map;(e.refunds||[]).forEach((r)=>{let u=t.players[r.playerId];if(u){u.stack+=r.amount;t.log.push(`${u.name} 未被跟注的 ${window.__fmtAmt(r.amount)} 退回`)}});for(let s of td(t)){let c=Un([...s.hole,...t.board]);a.set(s.id,c),s.revealedHand=c.name}let n=new Map;e.forEach((s,c)=>{if(s.eligibleIds.length===0)return;let u=null;for(let S of s.eligibleIds){let T=a.get(S)?.score;if(T&&(!u||vc(T,u)>0))u=T}let o=s.eligibleIds.filter((S)=>{let T=a.get(S)?.score;return T&&u&&vc(T,u)===0});if(o.length===0)return;let h=Math.floor(s.amount/o.length),g=s.amount-h*o.length,f=[...o].sort((S,T)=>(S-t.button+t.players.length)%t.players.length-(T-t.button+t.players.length)%t.players.length);for(let S of f){let T=g>0?1:0;g-=T,n.set(S,(n.get(S)??0)+h+T)}let m=o.map((S)=>t.players[S]?.name??"").join("、"),v=a.get(o[0]??-1)?.name??"";t.log.push(`${c===0?"主池":`邊池 ${c}`} ${window.__fmtAmt(s.amount)}：${m} 以${v}獲勝`)}),t.winners=[...n.entries()].map(([s,c])=>{let u=t.players[s];if(u)u.stack+=c,u.winnings=c;return{playerId:s,name:u?.name??"",amount:c,handName:a.get(s)?.name??null}}).sort((s,c)=>c.amount-s.amount);let l=t.players[0];t.heroNet=(l?.winnings??0)+((e.refunds||[]).filter((r)=>l&&r.playerId===l.id).reduce((sum,r)=>sum+r.amount,0))-(l?.totalBet??0)-(l?.anteBet??0);let i=t.winners[0];t.resultText=i?`${i.name}以${i.handName??""}贏下 ${window.__fmtAmt(i.amount)}`+(t.winners.length>1?`，另有 ${t.winners.length-1} 人分得邊池`:""):"攤牌結束",t.log.push(`攤牌：${t.resultText}`)}function H2(t,e){let a=t>=2000?100:t>=500?50:t>=200?25:t>=60?10:5;return Math.max(e,Math.round(t/a)*a)}/* PRO 河牌抓詐唬（面對大加注／全下時專用，一般 AI 不套用）：
+function D2(){return pickPersonaKey(PERSONA_WEIGHT_TIERS.base)}function lg(t){let e=t.length>=1?t:xe.map((a)=>a.key);return{opponentKeys:e.map((a)=>a===Je||a===Le?D2():a),hiddenSeats:e.map((a)=>a===Le)}}function wc(t,e={}){let a=Math.max(1,Math.round(e.startingStack??N2)),l=(e.opponentKeys&&e.opponentKeys.length>=1?e.opponentKeys:xe.map((f)=>f.key)).map(R2),i=l.map((f,m)=>e.hiddenSeats?.[m]===!0),s=i.filter(Boolean).length,c=new Map;l.forEach((f,m)=>{if(!i[m])c.set(f.key,(c.get(f.key)??0)+1)});let u=new Map,o=0,h=[Jf(0,(function(){try{return localStorage.getItem("allin-session-v1")||"你"}catch(e){return "你"}})(),!0,null,t),...l.map((f,m)=>{let v=e.opponentAvatars?.[m]??null,S=e.opponentNames?.[m]??null;if(i[m]){o+=1;let p=S??(s>1?`神秘客${o}`:"神秘客");return Jf(m+1,p,!1,f,a,!0,v)}let T=(u.get(f.key)??0)+1;u.set(f.key,T);let d=S??((c.get(f.key)??0)>1?`${f.name}${T}`:f.name);return Jf(m+1,d,!1,f,a,!1,v)})];h.slice(1).forEach((pl)=>{if(typeof assignTopUpHabit==="function")assignTopUpHabit(pl,true);if(typeof assignRhythm==="function")assignRhythm(pl,true)});let g=e.bigBlind??eg;return{phase:"idle",street:"preflop",mode:e.mode??"cash",startingStack:a,smallBlind:e.smallBlind??tg,bigBlind:g,levelIndex:e.levelIndex??0,bbAnte:e.mode!=="cash"&&e.bbAnte!==!1,bbAnteAmount:0,players:h,board:[],deck:[],button:h.length-1,currentBet:0,minRaise:g,toAct:null,handNumber:0,log:[],winners:[],resultText:"",heroNet:0,showdown:!1}}function Pf(t){return JSON.parse(JSON.stringify(t))}function ur(t,e){let a=Math.min(e,t.stack);if(t.stack-=a,t.bet+=a,t.totalBet+=a,t.stack===0)t.allIn=!0;return a}function ig(t,e,a={}){let n=Pf(t),l=n.players.length;if(a.mode)n.mode=a.mode;if(a.startingStack)n.startingStack=Math.max(1,Math.round(a.startingStack));if(a.smallBlind)n.smallBlind=a.smallBlind;if(a.bigBlind)n.bigBlind=a.bigBlind;if(a.levelIndex!==void 0)n.levelIndex=a.levelIndex;if(a.bbAnte!==void 0)n.bbAnte=a.bbAnte;n.bbAnteAmount=n.mode==="tournament"&&n.bbAnte!==!1?n.bigBlind:0;n.handNumber+=1,n.phase="betting",n.street="preflop",n.board=[],n.winners=[],n.resultText="",n.heroNet=0,n.showdown=!1,n.voluntaryShow=null,n.log=[n.mode==="tournament"?`— 第 ${n.handNumber} 手開始（Lv${n.levelIndex+1} 盲注 ${n.smallBlind}/${n.bigBlind}${n.bbAnteAmount?`＋大盲底注 ${n.bbAnteAmount}`:""}）—`:`— 第 ${n.handNumber} 手開始 —`];for(let v of n.players){if(v.bet=0,v.totalBet=0,v.anteBet=0,v.hole=[],v.folded=!1,v.allIn=!1,v.hasActed=!1,v.canRaise=!0,v.lastAction=null,v.winnings=0,v.revealedHand=null,v.isHero)v.stack=e;if(n.mode==="tournament"){if(v.eliminated=v.stack<=0,v.eliminated)v.folded=!0,v.stack=0}else if(v.emptySeat){v.eliminated=!0,v.folded=!0,v.stack=0,v.hole=[]}else if(v.eliminated=!!(v.isHero&&v.sittingOut),v.folded=!!(v.isHero&&v.sittingOut),!v.isHero&&v.stack<=0){v.stack=Math.max(v.stack,n.startingStack),n.log.push(`${v.name} 再買入到 ${window.__fmtAmt(v.stack)}`)}}let i=Sc(n);if(i.length<2)return n.phase="idle",n.toAct=null,n;let s=n.button;for(let v=1;v<=l;v++){let S=n.players[(n.button+v)%l];if(S&&!S.eliminated){s=S.id;break}}n.button=s;let c=i.findIndex((v)=>v.id===s),u=(v)=>i[(c+v)%i.length],o=i.length===2,h=o?u(0):u(1),g=o?u(1):u(2),f=o?u(0):u(3),m=E2();for(let v=0;v<2;v++)for(let S=1;S<=i.length;S++){let T=u(S),d=m.pop();if(d)T.hole.push(d)}n.deck=m;ur(h,n.smallBlind);h.lastAction=`小盲 ${window.__fmtAmt(h.bet)}`;n.log.push(`${h.name} 下小盲 ${window.__fmtAmt(h.bet)}`);if(n.bbAnteAmount>0){let antePaid=Math.min(n.bbAnteAmount,g.stack);g.stack-=antePaid;g.anteBet=antePaid;if(g.stack===0)g.allIn=!0}ur(g,n.bigBlind);g.lastAction=g.anteBet>0?`大盲 ${window.__fmtAmt(g.bet)}＋底注 ${window.__fmtAmt(g.anteBet)}`:`大盲 ${window.__fmtAmt(g.bet)}`;n.log.push(`${g.name} 下大盲 ${window.__fmtAmt(g.bet)}${g.anteBet>0?`，另付大盲底注 ${window.__fmtAmt(g.anteBet)}（死錢進底池）`:""}`);n.currentBet=n.bigBlind;n.minRaise=n.bigBlind;n.toAct=Ff(n,f.id);if(n.toAct===null)sg(n);return n}function td(t){return t.players.filter((e)=>!e.folded&&!e.eliminated)}function rg(t){return t.players.filter((e)=>!e.folded&&!e.allIn&&!e.eliminated)}function _2(t,e){return!e.folded&&!e.allIn&&!e.eliminated&&(!e.hasActed||e.bet<t.currentBet)}function Ff(t,e){let a=t.players.length;for(let n=0;n<a;n++){let l=t.players[(e+n)%a];if(l&&_2(t,l))return l.id}return null}function L2(t){let e=rg(t);if(e.length===0)return!0;if(e.length===1){let a=e[0];return!!a&&a.bet>=t.currentBet}return e.every((a)=>a.hasActed&&a.bet===t.currentBet)}function ed(t,e){let a=Pf(t);if(a.phase!=="betting"||a.toAct===null)return a;let n=a.players[a.toAct];if(!n||n.folded||n.allIn)return a;let l=Math.min(a.currentBet-n.bet,n.stack);switch(e.type){case"fold":{n.folded=!0,n.lastAction="棄牌",a.log.push(`${n.name} 棄牌`);break}case"check":{if(l>0)return t;n.lastAction="過牌",a.log.push(`${n.name} 過牌`);break}case"call":{if(l<=0)n.lastAction="過牌",a.log.push(`${n.name} 過牌`);else ur(n,l),n.lastAction=n.allIn?`All-in 跟注 ${window.__fmtAmt(n.bet)}`:`跟注 ${n.bet}`,a.log.push(`${n.name} ${n.allIn?"All-in ":""}跟注到 ${window.__fmtAmt(n.bet)}`);break}case"raise":{let i=n.bet+n.stack,s=Math.round(Math.min(Math.max(e.raiseTo,a.currentBet),i));if(s<=a.currentBet){if(l>0)ur(n,l);n.lastAction=n.allIn?`All-in ${window.__fmtAmt(n.bet)}`:`跟注 ${window.__fmtAmt(n.bet)}`,a.log.push(`${n.name} 跟注到 ${window.__fmtAmt(n.bet)}`);break}let c=s-a.currentBet,u=a.currentBet>0;if(ur(n,s-n.bet),n.lastAction=n.allIn?`All-in ${window.__fmtAmt(n.bet)}`:u?`加注到 ${window.__fmtAmt(n.bet)}`:`下注 ${window.__fmtAmt(n.bet)}`,a.log.push(`${n.name} ${n.allIn?"All-in ":u?"加注到 ":"下注 "}${window.__fmtAmt(n.bet)}`),c>=a.minRaise){a.minRaise=c;for(let o of a.players)if(o.id!==n.id&&!o.folded&&!o.allIn)o.canRaise=!0}a.currentBet=s;break}}return n.hasActed=!0,n.canRaise=!1,sg(a,n.id),a}function sg(t,e){let a=td(t);if(a.length===1&&a[0]){U2(t,a[0]);return}if(!L2(t)){let n=e!==void 0?(e+1)%t.players.length:(t.button+1)%t.players.length;if(t.toAct=Ff(t,n),t.toAct!==null)return}if(t.toAct=null,t.street==="river"){og(t);return}if(cg(t),rg(t).length<=1)t.phase="runout",t.toAct=null;else if(t.phase="betting",t.toAct=Ff(t,(t.button+1)%t.players.length),t.toAct===null)t.phase="runout"}function cg(t){for(let e of t.players)if(e.bet=0,e.hasActed=!1,e.canRaise=!0,!e.folded)e.lastAction=null;if(t.currentBet=0,t.minRaise=t.bigBlind,t.street==="preflop"){t.street="flop";for(let e=0;e<3;e++){let a=t.deck.pop();if(a)t.board.push(a)}}else if(t.street==="flop"){t.street="turn";let e=t.deck.pop();if(e)t.board.push(e)}else if(t.street==="turn"){t.street="river";let e=t.deck.pop();if(e)t.board.push(e)}t.log.push(`${If[t.street]}：${xc(t.board)}（底池 ${window.__fmtAmt(dr(t))}）`)}function ug(t){let e=Pf(t);if(e.phase!=="runout")return e;if(e.street==="river")return og(e),e;return cg(e),e}function ad(t){let e=[...new Set(t.map((l)=>l.totalBet).filter((l)=>l>0))].sort((l,i)=>l-i),a=[],n=0,refunds=[];for(let li=0;li<e.length;li++){let l=e[li],i=t.filter((u)=>u.totalBet>=l),s=(l-n)*i.length,c=i.filter((u)=>!u.folded).map((u)=>u.id);if(s>0){if(li===e.length-1&&i.length===1&&!i[0].folded)refunds.push({playerId:i[0].id,amount:s});else if(c.length===0){if(a.length)a[a.length-1].amount+=s;else a.push({amount:s,eligibleIds:t.filter((u)=>!u.folded).map((u)=>u.id)})}else a.push({amount:s,eligibleIds:c})}n=l}let ante=t.reduce((sum,pl)=>sum+(pl.anteBet||0),0);if(ante>0){if(a.length===0)a.push({amount:0,eligibleIds:t.filter((pl)=>!pl.folded).map((pl)=>pl.id)});a[0].amount+=ante;let payer=t.find((pl)=>(pl.anteBet||0)>0&&!pl.folded);if(payer&&!a[0].eligibleIds.includes(payer.id))a[0].eligibleIds.push(payer.id)}a.refunds=refunds;return a}function U2(t,e){let a=dr(t),second=t.players.filter((u)=>u.id!==e.id).reduce((mx,u)=>Math.max(mx,u.totalBet||0),0),refund=Math.max(0,(e.totalBet||0)-second),win=a-refund;e.stack+=a,e.winnings=win,t.phase="handOver",t.toAct=null,t.showdown=!1,t.winners=[{playerId:e.id,name:e.name,amount:win,handName:null}];let n=t.players[0];t.heroNet=(n?.winnings??0)+(n&&n.id===e.id?refund:0)-(n?.totalBet??0)-(n?.anteBet??0),t.resultText=`${e.name} 贏下底池 ${window.__fmtAmt(win)}（其他人棄牌）`+(refund>0?`，未被跟注的 ${window.__fmtAmt(refund)} 退回`:""),t.log.push(t.resultText)}function og(t){t.phase="handOver",t.toAct=null,t.showdown=!0;let e=ad(t.players),a=new Map;(e.refunds||[]).forEach((r)=>{let u=t.players[r.playerId];if(u){u.stack+=r.amount;t.log.push(`${u.name} 未被跟注的 ${window.__fmtAmt(r.amount)} 退回`)}});for(let s of td(t)){let c=Un([...s.hole,...t.board]);a.set(s.id,c),s.revealedHand=c.name}let n=new Map;e.forEach((s,c)=>{if(s.eligibleIds.length===0)return;let u=null;for(let S of s.eligibleIds){let T=a.get(S)?.score;if(T&&(!u||vc(T,u)>0))u=T}let o=s.eligibleIds.filter((S)=>{let T=a.get(S)?.score;return T&&u&&vc(T,u)===0});if(o.length===0)return;let h=Math.floor(s.amount/o.length),g=s.amount-h*o.length,f=[...o].sort((S,T)=>(S-t.button+t.players.length)%t.players.length-(T-t.button+t.players.length)%t.players.length);for(let S of f){let T=g>0?1:0;g-=T,n.set(S,(n.get(S)??0)+h+T)}let m=o.map((S)=>t.players[S]?.name??"").join("、"),v=a.get(o[0]??-1)?.name??"";t.log.push(`${c===0?"主池":`邊池 ${c}`} ${window.__fmtAmt(s.amount)}：${m} 以${v}獲勝`)}),t.winners=[...n.entries()].map(([s,c])=>{let u=t.players[s];if(u)u.stack+=c,u.winnings=c;return{playerId:s,name:u?.name??"",amount:c,handName:a.get(s)?.name??null}}).sort((s,c)=>c.amount-s.amount);let l=t.players[0];t.heroNet=(l?.winnings??0)+((e.refunds||[]).filter((r)=>l&&r.playerId===l.id).reduce((sum,r)=>sum+r.amount,0))-(l?.totalBet??0)-(l?.anteBet??0);let i=t.winners[0];t.resultText=i?`${i.name}以${i.handName??""}贏下 ${window.__fmtAmt(i.amount)}`+(t.winners.length>1?`，另有 ${t.winners.length-1} 人分得邊池`:""):"攤牌結束",t.log.push(`攤牌：${t.resultText}`)}function H2(t,e){let a=t>=2000?100:t>=500?50:t>=200?25:t>=60?10:5;return Math.max(e,Math.round(t/a)*a)}/* PRO 河牌抓詐唬（面對大加注／全下時專用，一般 AI 不套用）：
    原本 AI 用「對隨機牌」的勝率跟注，底對這類抓詐唬牌會被嚴重高估
    （例如河牌一對 2 對上連續下注後過牌加注全下還跟到底）。
    這裡改依抓詐唬牌力排序估計對手詐唬占比：頂對好踢腳、阻擋價值牌、
@@ -1793,7 +1793,7 @@ function pfRangeDecision(ctx){
     chips=Math.max(chips,ctx.currentBet+ctx.minRaise);
     if(ctx.effJamTo&&ctx.effJamTo<ctx.total*0.75)
       chips=Math.min(chips,Math.max(ctx.currentBet+ctx.minRaise,ctx.effJamTo));
-    chips=Math.min(chips,ctx.total);
+    chips=Math.round(Math.min(chips,ctx.total));
     if(chips>=ctx.total*0.72)chips=ctx.total;
     if(chips<=ctx.currentBet)return null;
     return{type:"raise",raiseTo:chips};
@@ -1928,13 +1928,17 @@ function pfRangeDecision(ctx){
     *(eff>=25?1:eff>=18?0.6:0.25):0;
   /* 短籌碼面對開池：再全下範圍為主 */
   if(eff<=20&&own<=24){
-    var reshoveThr=valueThr-0.06-(20-eff)*0.006-openerH*0.04;
+    var reshoveThr=valueThr-0.06-(20-eff)*0.006-openerH*0.04
+      -(pos==="BB"&&openerH>=0.6?0.03:0);
     var reshoveP=mix(qe-reshoveThr)*(0.45+agg*0.55)
       +bluffProb*0.7*(openerH>=0.6?1:0.45);
     if(!slowFlat&&Math.random()<clamp(reshoveP,0,0.98)){
       var reshove=jam();if(reshove)return reshove;
     }
-    if(pos==="BB"&&eff>=15&&Math.random()<mix(qe-contThr))
+    /* 短碼大盲平跟收緊：15–20BB 平跟開池後 SPR 太低，平跟範圍
+       明顯窄於深碼防守，改以再全下／棄牌為主（模擬：原本平跟四成） */
+    if(pos==="BB"&&eff>=15&&Math.random()<mix(qe-(contThr
+      +(eff<=15?0.11:eff<=18?0.07:0.03))))
       return{type:"call"};
     if(premium&&slowFlat)return{type:"call"};
     return{type:"fold"};
@@ -1962,7 +1966,171 @@ function pfRangeDecision(ctx){
   return{type:"fold"};
 }
 window.__pfRangeDecision=pfRangeDecision;
-function fg(t,e){let a=t.players[e],n=a?effectivePersonality(a):null;if(!a||!n)return{type:"fold"};let l=Math.random,i=dr(t),s=Math.min(t.currentBet-a.bet,a.stack),c=a.bet+a.stack,u=Math.min(t.currentBet+t.minRaise,c),o=td(t).filter((j)=>j.id!==e).length,h=Q2(t,e),g=t.street==="preflop",f=Wf(a.hole,t.board,o,170),m=s>0,v=m?0.86-n.tightness*0.08:0.97,S=f*(v+(n.skill||0)*0.04),T=S*(o+1),d=z2(a.hole),p=a.canRaise&&c>t.currentBet&&a.stack>s,y=(j)=>{let kt=Math.max(u,H2(j,t.bigBlind));if(typeof effJamTo==="number"&&effJamTo<c*0.75&&kt>effJamTo)kt=Math.max(u,effJamTo);if(kt>=c*0.75)kt=c;else{let sg=n.isPro?0.055:n.key==="wall"||n.key==="fish"?0.17:0.105;kt=H2(kt*Math.exp((l()+l()+l()-1.5)*sg)*(l()<(n.isPro?0.006:0.02)?(l()<0.5?1.55:0.6):1),t.bigBlind);kt=Math.max(u,Math.min(kt,c*0.82));if(typeof effJamTo==="number"&&effJamTo<c*0.75)kt=Math.max(u,Math.min(kt,effJamTo*1.05))}if(!g&&kt<c){let cap=t.currentBet+Math.max(t.minRaise,i*(n.aggression>=0.85?1.6:1.1));if(T<2.4&&kt>cap)kt=Math.max(u,Math.min(cap,c));let fl=t.currentBet+Math.max(t.minRaise,i*0.18);if(kt<fl)kt=Math.min(fl,c)}return{type:"raise",raiseTo:Math.min(kt,c)}},x=()=>{let j=i+s,kt=(0.45+n.aggression*0.55+(l()-0.5)*0.25)*(n.betSize||1);return t.currentBet+Math.max(t.minRaise,j*kt)},A=(a.stack+a.bet)/Math.max(1,t.bigBlind),B=t.mode==="tournament"&&A<=12,
+/* 多人桌翻牌前面對再加注／大注／全下的範圍層（pfRangeDecision 只管首次
+   行動；這層補上原本走通用勝率引擎的情境）：開池者面對 3-bet、3-bet 者
+   面對 4-bet、平跟／跛入後面對擠壓、冷跟面對 3-bet 以上大注、面對全下。
+   通用引擎的問題（模擬量測）：跟注 3-bet 約四成所有手牌、跟注站／小白
+   開池後面對 3-bet／4-bet 幾乎全跟、4-bet 尺寸衝到 21–22BB、面對
+   15BB 全下只跟約一成（過緊、送偷盲利潤）、25BB 前位全下緊型只跟
+   2–3%。這層改用明確繼續範圍：位置（自己開池位置越前範圍越強、繼續
+   門檻越高；有位置可多平跟、無位置偏加注／棄牌）、再加注層級、有效
+   籌碼（短碼推／棄、深碼投機牌可平跟）、全下尺寸與全下者位置（後位
+   小全下寬跟、前位大全下緊跟）、已投入金額（價格好放寬）。性格參數
+   單調映射但幅度封頂：鬆兇／跟注站繼續範圍較寬、緊型較窄，差異保留
+   但不塌成全跟或全棄；bluff 決定 A 同花阻擋牌 4-bet／全下詐唬頻率，
+   aggression 決定範圍內加注占比，slowplay 決定短碼強牌偶爾平跟埋伏。
+   4-bet 尺寸約 2.25 倍（40BB 面對 6.6BB 約到 15BB，不再衝 22BB），
+   有效籌碼約 26BB 以下面對再加注以全下／棄牌為主。邊界機率混合，
+   skill 決定混合銳利度。單挑不套用（huPreflopDecision 處理）。 */
+function pfReRaiseDecision(ctx){
+  var n=ctx.personality;
+  if(!n||!ctx.hole||ctx.hole.length<2||!ctx.pos)return null;
+  var BB=Math.max(1,ctx.bigBlind),curBB=ctx.currentBet/BB;
+  var ownBetBB=(ctx.ownBet||0)/BB;
+  if(ctx.callAmt<=0)return null;
+  if(!ctx.hasActed&&curBB<=4.5&&!ctx.raiserAllIn)return null;
+  var hole=ctx.hole;
+  var hi=Math.max(hole[0].rank,hole[1].rank),lo=Math.min(hole[0].rank,hole[1].rank);
+  var suited=hole[0].suit===hole[1].suit,pair=hi===lo,gap=hi-lo-1;
+  var q=huHandScore(hole);
+  if(n.easterEgg==="T2"&&hi===10&&lo===2)q+=0.16;
+  var spec=0;
+  if(pair)spec=hi<=8?1:hi<=10?0.55:0.15;
+  else if(suited&&gap===0&&hi<=11)spec=1;
+  else if(suited&&gap===1&&hi<=11)spec=0.8;
+  else if(suited&&hi===14&&lo<=5)spec=0.85;
+  else if(suited&&gap<=2)spec=0.5;
+  var DEF={rock:{slowplay:0.14,betSize:1.05,threeBet:0.45,skill:0.72},
+    maniac:{slowplay:0.08,betSize:1.15,threeBet:0.75,skill:0.62},
+    wall:{slowplay:0.22,betSize:0.85,threeBet:0.18,skill:0.45},
+    fox:{slowplay:0.3,betSize:1.0,threeBet:0.55,skill:0.72},
+    fish:{slowplay:0.2,betSize:0.9,threeBet:0.22,skill:0.4}};
+  var def=DEF[n.key]||DEF.fox;
+  var tight=n.tightness,agg=n.aggression,stick=n.stickiness,bluff=n.bluff||0;
+  var slow=n.slowplay!=null?n.slowplay:def.slowplay;
+  var skill=n.skill!=null?n.skill:def.skill;
+  var temp=Math.max(0.011,0.026-skill*0.014);
+  function mix(x){return 1/(1+Math.exp(-x/temp))}
+  function clamp(x,a,b){return Math.max(a,Math.min(b,x))}
+  var pos=ctx.pos;
+  var POSH={BTN:1,CO:0.85,HJ:0.7,LJ:0.6,MP:0.55,"UTG+1":0.45,UTG:0.35,SB:0.15,BB:0.25};
+  var ownH=POSH[pos]!=null?POSH[pos]:0.5;
+  var raiserH=ctx.raiserH!=null?ctx.raiserH:0.5;
+  if(ctx.raiserPos==="SB")raiserH=0.9;
+  else if(ctx.raiserPos==="BB")raiserH=0.5;
+  var ip=ownH>raiserH+0.05,oop=ownH<raiserH-0.05;
+  var eff=ctx.effBB!=null?ctx.effBB:ctx.ownBB;
+  var own=ctx.ownBB!=null?ctx.ownBB:eff;
+  /* 性格位移封頂：風格差異保留，但不塌成全跟／全棄 */
+  var styleThr=clamp((tight-0.58)*0.10-(stick-0.48)*0.05,-0.03,0.03);
+  var icmShift=0,pressure=ctx.icmPressure||0,rel=ctx.icmRelStack!=null?ctx.icmRelStack:1;
+  if(pressure>0.3&&rel>=0.55&&rel<=1.6)icmShift=Math.min(0.02,0.03*pressure);
+  if((ctx.icmLoose||0)>0.4)icmShift-=0.012;
+  if(own<=15)icmShift=Math.min(icmShift,0.008);
+  var spShift=(ctx.spTight||0)*0.4-(ctx.spLoose||0)*0.35;
+  var specBonus=(spec>=0.8?0.04:spec>=0.5?0.025:0)*(eff>=50?1.3:eff>=30?1:0.5);
+  var qe=q+specBonus;
+  function raiseToBB(sizeBB){
+    if(!ctx.canRaise)return null;
+    var grid=Math.max(1,Math.round(BB*0.05));
+    var chips=Math.max(grid,Math.round(sizeBB*BB/grid)*grid);
+    chips=Math.max(chips,ctx.currentBet+ctx.minRaise);
+    if(ctx.effJamTo&&ctx.effJamTo<ctx.total*0.75)
+      chips=Math.min(chips,Math.max(ctx.currentBet+ctx.minRaise,ctx.effJamTo));
+    chips=Math.round(Math.min(chips,ctx.total));
+    if(chips>=ctx.total*0.72)chips=ctx.total;
+    if(chips<=ctx.currentBet)return null;
+    return{type:"raise",raiseTo:chips};
+  }
+  function jam(){
+    if(!ctx.canRaise)return{type:"call"};
+    var chips=ctx.total;
+    if(ctx.effJamTo&&ctx.effJamTo<ctx.total*0.75)
+      chips=Math.max(ctx.currentBet+ctx.minRaise,Math.min(ctx.total,ctx.effJamTo));
+    if(chips<=ctx.currentBet)return{type:"call"};
+    return{type:"raise",raiseTo:chips};
+  }
+  /* ---------- 面對全下：跟注範圍依全下尺寸／位置／價格 ---------- */
+  var facingJam=ctx.raiserAllIn||curBB>=own-0.01||curBB>=eff*0.95;
+  if(facingJam){
+    var jamThr=0.62+Math.log(Math.max(6,curBB)/10)/Math.LN2*0.10
+      +(0.85-raiserH)*0.10+styleThr+icmShift+spShift;
+    if(ownBetBB>=2)jamThr-=0.025; /* 已開池被推，價格較好 */
+    if(ctx.callers>=1)jamThr+=0.03*Math.min(2,ctx.callers);
+    if(pos==="BB")jamThr-=0.012; /* 大盲已投入、關門行動 */
+    jamThr=clamp(jamThr,0.62,0.90);
+    var qj=q+(pair?(hi<=8?0.04:hi<=10?0.02:0):0)
+      +(suited&&hi===14?0.015:0);
+    if(Math.random()<mix(qj-jamThr)){
+      /* 自己籌碼遠大於全下且拿頂端牌：加注隔離後面玩家 */
+      if(ctx.canRaise&&own>curBB*1.8&&q>=0.90&&ctx.callers===0){
+        var iso=raiseToBB(Math.min(own,curBB*2.2));
+        if(iso)return iso;
+      }
+      return{type:"call"};
+    }
+    return{type:"fold"};
+  }
+  /* ---------- 面對再加注／大注：繼續範圍 ---------- */
+  var spot;
+  if(ctx.wasAggressor&&ownBetBB>=5.5)spot="vs4bet";
+  else if(ctx.wasAggressor)spot="vs3bet";
+  else if(ctx.hasActed)spot="squeeze";
+  else spot="cold";
+  var baseThr;
+  if(spot==="vs3bet")baseThr=0.885-ownH*0.13+(oop?0.012:ip?-0.015:0);
+  else if(spot==="vs4bet")baseThr=0.985-ownH*0.13+(oop?0.012:ip?-0.015:0);
+  else if(spot==="squeeze")baseThr=0.92-ownH*0.08+(oop?0.01:0);
+  else baseThr=(curBB<=7?0.92-ownH*0.10:0.94-ownH*0.08)+(oop?0.01:0);
+  if(ownBetBB>0.5)baseThr+=clamp((curBB/Math.max(1,ownBetBB)-3)*0.01,-0.01,0.025);
+  if(eff<=25)baseThr-=0.02;
+  else if(eff>=80)baseThr+=0.01;
+  baseThr+=styleThr+icmShift+spShift;
+  /* 跟注站／小白主動加注的範圍本來就強，面對再加注防守放寬，
+     不會開池後被 3-bet 就全棄（風格本色是跟、不是棄） */
+  if(ctx.wasAggressor&&agg<0.4)baseThr-=0.05;
+  var valueThr=baseThr+(spot==="vs4bet"?0.08:spot==="vs3bet"?0.065:0.10);
+  var blocker=(suited&&hi===14&&lo<=9)||(hi===14&&lo>=11);
+  var bluffCand=blocker||(spec>=0.8&&q>=0.42&&q<=0.72);
+  var bluffProb=bluffCand?bluff*(0.35+agg*0.75)
+    *(spot==="cold"?0.35:spot==="squeeze"?0.25:spot==="vs4bet"?0.55:0.85)
+    *(eff>=25?1:0.6):0;
+  var premium=q>=0.925;
+  /* 短籌碼面對再加注：全下／棄牌為主，強牌偶爾平跟埋伏 */
+  if(eff<=26){
+    var jamThr2=baseThr-0.015;
+    var jamP=mix(qe-jamThr2)*(0.5+agg*0.5)+bluffProb*0.7;
+    if(premium&&eff>=18&&Math.random()<Math.min(0.14,slow*0.3))
+      return{type:"call"};
+    if(ctx.canRaise&&Math.random()<clamp(jamP,0,0.98))return jam();
+    if(premium||Math.random()<mix(qe-(valueThr+0.02))*0.7)
+      return{type:"call"};
+    return{type:"fold"};
+  }
+  /* 深籌碼：價值再加注（尺寸約 2.25 倍）＋阻擋牌詐唬再加注 */
+  var raiseP=mix(qe-valueThr)*(0.45+agg*0.55)*(agg<0.4?0.55:1)
+    *(spot==="cold"||spot==="squeeze"?0.55:1);
+  /* 面對 4-bet 再加注就是全下：只用頂端價值（QQ+/AK 級）＋阻擋牌
+     詐唬，其餘繼續範圍平跟（有位置）或棄牌，不拿 JJ/TT 亂推 */
+  if(spot==="vs4bet")raiseP=mix(q-0.90)*(0.55+agg*0.45);
+  if(ctx.canRaise&&Math.random()<clamp(raiseP+bluffProb,0,0.97)){
+    var sizeBB=curBB*2.25*(0.92+agg*0.12);
+    if(spot==="vs4bet"||sizeBB>=eff*0.5)return jam();
+    var rr=raiseToBB(sizeBB);
+    if(rr)return rr;
+  }
+  if(premium)return{type:"call"};
+  var callFactor=oop?0.62:ip?0.95:0.8;
+  if(agg<0.4)callFactor=Math.min(1,callFactor*1.2);
+  if(n.key==="rock")callFactor*=0.85;
+  if(Math.random()<mix(qe-baseThr)*callFactor)return{type:"call"};
+  /* 深碼投機牌平跟看翻牌（有位置、價格不大時） */
+  if(spec>=0.8&&eff>=50&&ip&&curBB<=8
+    &&Math.random()<mix(qe-(baseThr-0.06))*0.5)return{type:"call"};
+  return{type:"fold"};
+}
+window.__pfReRaiseDecision=pfReRaiseDecision;
+function fg(t,e){let a=t.players[e],n=a?effectivePersonality(a):null;if(!a||!n)return{type:"fold"};let l=Math.random,i=dr(t),s=Math.min(t.currentBet-a.bet,a.stack),c=a.bet+a.stack,u=Math.min(t.currentBet+t.minRaise,c),o=td(t).filter((j)=>j.id!==e).length,h=Q2(t,e),g=t.street==="preflop",f=Wf(a.hole,t.board,o,170),m=s>0,v=m?0.86-n.tightness*0.08:0.97,S=f*(v+(n.skill||0)*0.04),T=S*(o+1),d=z2(a.hole),p=a.canRaise&&c>t.currentBet&&a.stack>s,y=(j)=>{let kt=Math.max(u,H2(j,t.bigBlind));if(typeof effJamTo==="number"&&effJamTo<c*0.75&&kt>effJamTo)kt=Math.max(u,effJamTo);if(kt>=c*0.75)kt=c;else{let sg=n.isPro?0.055:n.key==="wall"||n.key==="fish"?0.17:0.105;kt=H2(kt*Math.exp((l()+l()+l()-1.5)*sg)*(l()<(n.isPro?0.006:0.02)?(l()<0.5?1.55:0.6):1),t.bigBlind);kt=Math.max(u,Math.min(kt,c*0.82));if(typeof effJamTo==="number"&&effJamTo<c*0.75)kt=Math.max(u,Math.min(kt,effJamTo*1.05))}if(!g&&kt<c){let cap=t.currentBet+Math.max(t.minRaise,i*(n.aggression>=0.85?1.6:1.1));if(T<2.4&&kt>cap)kt=Math.max(u,Math.min(cap,c));let fl=t.currentBet+Math.max(t.minRaise,i*0.18);if(kt<fl)kt=Math.min(fl,c)}return{type:"raise",raiseTo:Math.round(Math.min(kt,c))}},x=()=>{let j=i+s,kt=Math.max(0.3,Math.min(1.15,0.38+n.aggression*0.5+(l()+l()-1)*0.34))*(n.betSize||1);return t.currentBet+Math.max(t.minRaise,j*kt)},A=(a.stack+a.bet)/Math.max(1,t.bigBlind),B=t.mode==="tournament"&&A<=12,
 spCtx=(window.__specialAiContext||{}),sp=spCtx.special||null,
 spCover=td(t).some((j)=>j.id!==e&&(j.allIn||j.stack+j.bet<=t.bigBlind*15)&&a.stack+a.bet>j.stack+j.bet),
 spBubble=sp==="satellite"&&spCtx.remaining!=null&&spCtx.ticketSeats!=null&&spCtx.remaining<=spCtx.ticketSeats+2,
@@ -3190,6 +3358,30 @@ var humJAdj=0,humZAdj=0,humCallAdj=0,humBluffAdd=0,readCallAdj=0,humSizeMul=1;
       allIn:mwAllIn,limpers:pfLimpers,d:d,weak:mwWeak,guard:mwGuard,
       discMul:mwDiscMul,k:mwK,pro:!!n.isPro,key:n.key,street:t.street};
   }catch(mwErr){}
+/* 多人桌翻牌前面對再加注／大注／全下走範圍層 pfReRaiseDecision
+   （開池面對 3-bet、3-bet 面對 4-bet、平跟面對擠壓、冷跟面對大注、
+   面對全下）；弱 Ax 防護觸發時不套用。mwGuard 不繞過這層：
+   弱牌（d<=5）面對再加注正是範圍層要收緊的對象，繞回通用引擎
+   會讓跟注站／小白拿垃圾牌跟 3-bet／4-bet。 */
+if(g&&Sc(t).length>=3&&s>0&&!proWeakAxGuard
+  &&(a.hasActed||t.currentBet>t.bigBlind*4.5
+    ||t.players.some(function(j){return j.id!==e&&!j.folded&&j.allIn}))){
+  var pfReRaiser=pfRaiser||t.players.filter(function(j){
+    return j.id!==e&&!j.folded&&j.bet>=t.currentBet})[0]||null;
+  var pfReAct=pfReRaiseDecision({pos:pfPos,hole:a.hole,personality:n,
+    bigBlind:t.bigBlind,currentBet:t.currentBet,minRaise:t.minRaise,
+    callAmt:s,stack:a.stack,bet:a.bet,ownBet:a.bet,total:c,canRaise:p,
+    hasActed:!!a.hasActed,
+    wasAggressor:!!(a.lastAction&&/^(加注|下注|All-in)/.test(String(a.lastAction))),
+    callers:pfCallers,
+    raiserPos:pfReRaiser?Mc(t,pfReRaiser.id):"",raiserH:pfOpenerH,
+    raiserAllIn:!!(pfReRaiser&&pfReRaiser.allIn),
+    ownBB:A,effBB:effBBNow,effJamTo:effJamTo,alive:Sc(t).length,
+    mode:t.mode,ante:(t.bbAnteAmount||0)>0,
+    icmPressure:icmPressure,icmRelStack:icmRelStack,icmLoose:icmLoose,
+    spLoose:spLoose,spTight:spTight});
+  if(pfReAct)return pfReAct;
+}
   /* 勝率／底池賠率硬門檻（正常以上：PRO／石頭／老狐狸／浪子，含特殊龜頭／乳頭；
      牆壁／小白／懶毛保留跟注站與魚性，不套用）：面對大注（注額≥62%底池、
      所需勝率≥27%、跟注≥38%籌碼、翻前加注≥7BB、或全下跟注所需勝率≥20%）時，
@@ -3474,7 +3666,7 @@ if(g&&Sc(t).length===2){
         if(trapCrKind&&l()<trapCrProb){
           window.__lastTrapInfo.kind=trapCrKind;
           var trapRaiseTo=Math.max(t.currentBet*(2.6+n.aggression*0.8),
-            i*(trapCrKind==="check-raise-value"?0.9:0.72));
+            i*(trapCrKind==="check-raise-value"?0.7+Math.random()*0.5:0.58+Math.random()*0.38));
           return y(trapRaiseTo*icmSizeMul*cashSizeMul*humSizeMul);
         }
       }else{
@@ -3500,7 +3692,7 @@ if(g&&!a.hasActed&&Sc(t).length>=3&&t.currentBet<=t.bigBlind*4.5
     spLoose:spLoose,spTight:spTight});
   if(pfAct)return pfAct;
 }
-if(!m){let j=1.55-n.aggression*0.45-h*0.15-spLoose*2.2+spTight*2.5;if(B)j-=0.35;if(g){j=2.1-n.aggression*0.5;if(pfFirst&&pfLimpers>=1)j-=0.35;if(pfFirst&&(pfBubble||pfFT)&&pfBig)j-=0.25;if(pfFirst&&(pfBubble||pfFT)&&pfMedium)j+=0.2}j+=icmJAdj+posJAdj+cashJAdj+proJAdj+humJAdj+oppJAdj;let yt=trapCheck,Se=!g&&o<=3&&T<1.1&&l()<n.bluff*(0.5+h*0.8)+icmBluffAdd+posBluffAdd+cashBluffAdd+proBluffAdd+humBluffAdd+oppBluffAdd;if(p&&!yt&&(T>j||Se)){let ce=g?t.bigBlind*(2.55+n.aggression*0.55)*(0.8+0.2*(n.betSize||1)):i*(0.4+n.aggression*0.45+l()*0.2)*(n.betSize||1);return y((cashJam||proJam)?effJamTo:ce*icmSizeMul*cashSizeMul*proSizeMul*humSizeMul*oppSizeMul)}return{type:"check"}}let M=s/(i+s),O=s/Math.max(1,i-s),E=s>=a.stack,z=2.35-n.aggression*0.55-spLoose*2.4+spTight*3;if(g){if(z=2.9-n.aggression*0.7-h*0.25-((n.threeBet||0.5)-0.5)*0.35,d>=16)z=0;
+if(!m){let j=1.55-n.aggression*0.45-h*0.15-spLoose*2.2+spTight*2.5;if(B)j-=0.35;if(g){j=2.1-n.aggression*0.5;if(pfFirst&&pfLimpers>=1)j-=0.35;if(pfFirst&&(pfBubble||pfFT)&&pfBig)j-=0.25;if(pfFirst&&(pfBubble||pfFT)&&pfMedium)j+=0.2}j+=icmJAdj+posJAdj+cashJAdj+proJAdj+humJAdj+oppJAdj;let yt=trapCheck,Se=!g&&o<=3&&T<1.1&&l()<n.bluff*(0.5+h*0.8)+icmBluffAdd+posBluffAdd+cashBluffAdd+proBluffAdd+humBluffAdd+oppBluffAdd;if(p&&!yt&&(T>j||Se)){let ce=g?t.bigBlind*(2.55+n.aggression*0.55)*(0.8+0.2*(n.betSize||1)):i*Math.max(0.3,Math.min(1.3,(0.34+n.aggression*0.42+(l()+l()-1)*0.22)*(l()<0.22+n.aggression*0.25?1.45:l()<0.3?0.62:1)))*(n.betSize||1);return y((cashJam||proJam)?effJamTo:ce*icmSizeMul*cashSizeMul*proSizeMul*humSizeMul*oppSizeMul)}return{type:"check"}}let M=s/(i+s),O=s/Math.max(1,i-s),E=s>=a.stack,z=2.35-n.aggression*0.55-spLoose*2.4+spTight*3;if(g){if(z=2.9-n.aggression*0.7-h*0.25-((n.threeBet||0.5)-0.5)*0.35,d>=16)z=0;
 if(pfFirst&&pfFacing){
   if(pfSqueezeSpot)z-=(0.5+Math.min(3,pfCallers)*0.14)*(0.5+0.5*pfDepth)+(pfShortJam?0.38:pfBig?0.18:0.1);
   else if(pfVsOpen)z-=(0.28+h*0.18)*(0.5+0.5*pfDepth)+(pfShortJam?0.3:0)+(pfBB?0.08:0);
@@ -18469,6 +18661,10 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
         return idx + ":" + spec.players[idx].cards.map(function (c) {
           return c.r + "-" + c.s;
         }).join(".");
+      }).join(",") + "|dead:" + spec.players.filter(function (pl) {
+        return pl.folded && pl.cards.length;
+      }).map(function (pl) {
+        return pl.cards.map(function (c) { return c.r + "-" + c.s; }).join(".");
       }).join(",");
     if (spec.eqKey === key && spec.eqCache) return spec.eqCache;
     var known = {};
@@ -18518,7 +18714,7 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
         t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
       };
-      var iters = 1200;
+      var iters = 3000;
       for (var it = 0; it < iters; it++) {
         var pool = rest.slice();
         var board = spec.board.slice();
@@ -21518,16 +21714,26 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
           : "") + "</div>";
     }).join("");
     var pot = specPot();
-    var sidePots = specSidePots();
+    /* 邊池只在本輪下注已跟齊（或跑牌／結算）時顯示：行動中途
+       投入層級未定，提早拆池會出現假邊池；總底池顯示主池＋邊池
+       合計，未被跟注的超額另外標示待退回，三者對得起來 */
+    var roundSettled = spec.phase !== "action" || spec.players.every(function (pl) {
+      return pl.out || pl.folded || pl.allin || pl.bet >= spec.currentBet;
+    });
+    var sidePots = roundSettled ? specSidePots() : null;
+    var sideSum = sidePots ? sidePots.reduce(function (a, b) { return a + b; }, 0) : 0;
+    var uncalledAmt = sidePots ? Math.max(0, pot - sideSum) : 0;
     var sideHTML = sidePots ? '<div class="pf-spec-sidepots">' + sidePots.map(function (amt, i) {
       return '<span class="pf-spec-sidepot' + (i > 0 ? " is-side" : "") + '">' +
         (i === 0 ? "主池 " : "邊池" + i + " ") + specAmtHTML(amt) + "</span>";
-    }).join("") + "</div>" : "";
+    }).join("") + (uncalledAmt > 0
+      ? '<span class="pf-spec-sidepot">未跟注 ' + specAmtHTML(uncalledAmt) + " 待退回</span>"
+      : "") + "</div>" : "";
     return '<div class="pf-spec-table is-n' + specShownIdxs().length + '" role="img" aria-label="LIVE 旁觀牌桌，AI 對戰實況"' +
       specTableStyleAttr() + ">" +
       '<div class="pf-spec-center"><div class="pf-spec-potrow">' +
       '<span class="pf-spec-pot">' + (sidePots ? "總底池 " : "底池 ") +
-      specAmtHTML(pot) + '</span><span class="pf-spec-street">' +
+      specAmtHTML(sidePots ? sideSum : pot) + '</span><span class="pf-spec-street">' +
       (specIsMobile()
         ? (spec.phase === "between" ? "本手結束"
           : spec.phase === "dealing" ? "發牌中"
@@ -21886,6 +22092,28 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
       pl.cards = [spec.deck.pop(), spec.deck.pop()];
       pl.folded = false; pl.allin = false; pl.bet = 0; pl.committed = 0; pl.acted = false; pl.raiseOpen = true; pl.last = "";
     });
+    /* 重複牌防護：全桌底牌必須唯一，萬一重複（狀態異常）從剩餘
+       牌堆換掉重複的那張，勝率與攤牌才不會算錯 */
+    (function () {
+      var seen = {};
+      spec.players.forEach(function (pl) {
+        if (!pl.cards) return;
+        pl.cards = pl.cards.map(function (c) {
+          var id = c.r + "-" + c.s;
+          if (!seen[id]) { seen[id] = true; return c; }
+          var fresh = null;
+          while (spec.deck.length && !fresh) {
+            var cand = spec.deck.pop();
+            if (!seen[cand.r + "-" + cand.s]) fresh = cand;
+          }
+          if (fresh) { seen[fresh.r + "-" + fresh.s] = true; return fresh; }
+          return c;
+        });
+      });
+      spec.deck = spec.deck.filter(function (c) {
+        return !seen[c.r + "-" + c.s];
+      });
+    })();
     specUniqueNames(spec.players);
     /* 手前籌碼快照：決賽桌分布彈窗判斷單手籌碼大變動用 */
     spec.handStartStacks = spec.players.map(function (pl) { return pl.out ? 0 : pl.stack; });
@@ -22043,7 +22271,10 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     return -1;
   }
   function specApplyBet(pl, targetBet) {
-    var add = Math.min(targetBet - pl.bet, pl.stack);
+    /* 帳務守恆：追加金額不得為負（目標低於已下注時不退錢）、
+       非全下時取整數籌碼，避免浮點金額污染結算 */
+    var add = Math.max(0, Math.min(targetBet - pl.bet, pl.stack));
+    if (add < pl.stack) add = Math.round(add);
     pl.stack -= add; pl.bet += add; pl.committed += add;
     if (pl.stack === 0) pl.allin = true;
     return add;
@@ -22381,7 +22612,7 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     })[0] || null;
     var decision = specEngineDecide(idx);
     if (decision.type === "raise") {
-      var target = Math.min(Math.max(decision.raiseTo || 0, 0), pl.bet + pl.stack);
+      var target = Math.round(Math.min(Math.max(decision.raiseTo || 0, 0), pl.bet + pl.stack));
       if (target > spec.currentBet) {
         if (target < spec.currentBet + spec.minRaise && target < pl.bet + pl.stack)
           target = Math.min(spec.currentBet + spec.minRaise, pl.bet + pl.stack);
@@ -22558,8 +22789,29 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     spec.waitCreditMs = 0; spec._curThinkMs = 0; /* 新街道重新累積等待抵扣 */
     spec.street++;
     var from = spec.board.length;
-    if (spec.street === 1) spec.board = [spec.deck.pop(), spec.deck.pop(), spec.deck.pop()];
-    else spec.board.push(spec.deck.pop());
+    /* 公牌不與底牌／既有公牌重複：抽到重複就跳過換下一張 */
+    var usedCards = {};
+    spec.players.forEach(function (pl) {
+      (pl.cards || []).forEach(function (c) { usedCards[c.r + "-" + c.s] = true; });
+    });
+    spec.board.forEach(function (c) { usedCards[c.r + "-" + c.s] = true; });
+    function drawBoardCard() {
+      while (spec.deck.length) {
+        var cand = spec.deck.pop();
+        if (!usedCards[cand.r + "-" + cand.s]) {
+          usedCards[cand.r + "-" + cand.s] = true;
+          return cand;
+        }
+      }
+      return null;
+    }
+    if (spec.street === 1)
+      spec.board = [drawBoardCard(), drawBoardCard(), drawBoardCard()]
+        .filter(function (c) { return !!c; });
+    else {
+      var nextCard = drawBoardCard();
+      if (nextCard) spec.board.push(nextCard);
+    }
     /* 公共牌逐張從荷官牌堆飛入翻開（翻牌三張依序、轉牌河牌各一張），
        翻完才播報街道與勝率變化 */
     var unit = specAnimUnit(), count = spec.board.length - from;
@@ -23912,6 +24164,16 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
         winnings[x.idx] = (winnings[x.idx] || 0) + share + (i === 0 ? amount - share * winners.length : 0);
       });
     });
+    /* 帳務守恆核對：派彩＋退回必須等於總底池，差額（若有）補給
+       最大贏家，不憑空生滅籌碼 */
+    var paidSum = refunds.reduce(function (a, r) { return a + r.amount; }, 0)
+      + Object.keys(winnings).reduce(function (a, k) { return a + winnings[k]; }, 0);
+    var diffAmt = specPot() - paidSum;
+    if (diffAmt !== 0 && Object.keys(winnings).length) {
+      var topIdx = Object.keys(winnings).sort(function (a, b) {
+        return winnings[b] - winnings[a]; })[0];
+      winnings[topIdx] += diffAmt;
+    }
     var idxs = Object.keys(winnings).map(Number);
     var desc = contenders.map(function (x) {
       return x.pl.name + " " + x.pl.cards.map(specCardText).join("") + "（" + HAND_NAMES[x.ev.cat] + "）";
