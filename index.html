@@ -1301,10 +1301,118 @@ function D2(){return pickPersonaKey(PERSONA_WEIGHT_TIERS.base)}function lg(t){le
    乾燥牌面大尺寸）詐唬占比下修；突然河牌全下、錯過聽牌多、對手愛詐唬則上修。
    個人風格保留：黏性／侵略性高、入池鬆的 PRO 英雄跟注較多，緊的 PRO 棄得乾脆，
    決策品質高者隨機偏差小。回傳跟注機率，null 表示不適用（強牌走原本邏輯）。 */
+
+/* 翻後聽牌／牌型判讀（P0–P2 人性化層共用）：成牌類別、同花聽牌、
+   順子聽牌 outs（用到自己底牌才算）。只看公開牌面與自己底牌。 */
+function postflopDrawInfo(t,a){
+  var board=(t&&t.board)||[],hole=(a&&a.hole)||[];
+  var info={cat:0,boardCat:0,flushDraw:false,straightOuts:0,draw:false,
+    pairRank:0,boardTop:0};
+  if(board.length<3||hole.length<2)return info;
+  var ev=Un(hole.concat(board));info.cat=ev.score[0];
+  info.boardCat=Un(board).score[0];
+  info.pairRank=info.cat===1?ev.score[1]:0;
+  info.boardTop=Math.max.apply(null,board.map(function(c){return c.rank}));
+  if(board.length<5){
+    var suits=[0,0,0,0];
+    hole.concat(board).forEach(function(c){suits[c.suit]++});
+    info.flushDraw=Math.max.apply(null,suits)===4
+      &&hole.some(function(c){return suits[c.suit]===4});
+    if(info.cat<4){
+      var boardRanks=board.map(function(c){return c.rank});
+      var rankSet={};
+      hole.concat(board).forEach(function(c){rankSet[c.rank]=1});
+      if(rankSet[14])rankSet[1]=1;
+      for(var r=2;r<=14;r++){
+        if(rankSet[r])continue;
+        var set=Object.assign({},rankSet);set[r]=1;if(r===14)set[1]=1;
+        for(var hi=14;hi>=5;hi--){
+          var ok=true;
+          for(var x=hi;x>hi-5;x--)if(!set[x]){ok=false;break}
+          if(ok&&hole.some(function(c){
+            var hr=c.rank===14?1:c.rank;
+            return (hr<=hi&&hr>hi-5&&boardRanks.indexOf(hr)<0)
+              ||(c.rank<=hi&&c.rank>hi-5&&boardRanks.indexOf(c.rank)<0);
+          })){info.straightOuts+=4;break}
+        }
+      }
+    }
+  }
+  info.draw=info.flushDraw||info.straightOuts>=4;
+  return info;
+}
+/* P0：抓詐唬牌面對大注不准反加（尤其全下加注）——轉牌／河牌一對以下、
+   且不是頂對好踢腳時，加注只會被更強範圍跟注；改走跟注／棄牌的
+   範圍判讀（河牌／轉牌 proRiverBluffCatch、其餘賠率門檻）。
+   多人池聽牌加注頻率也壓下來：四人池堅果同花聽不再幾乎必加注，
+   鬆兇保留較多半詐唬、跟注站本來就多半跟注。 */
+function postflopRaiseGuard(t,a,n,callAmt,pot,oppCount){
+  if(!t||t.street==="preflop"||callAmt<=0)return false;
+  var info=postflopDrawInfo(t,a);
+  if(oppCount>=2&&info.draw&&info.cat<=1&&t.street!=="river"){
+    var blockP=n.key==="wall"||n.key==="fish"?0.85
+      :n.key==="maniac"?0.38:0.58;
+    if(oppCount===2)blockP*=0.55;
+    if(Math.random()<blockP)return true;
+  }
+  if(t.street!=="turn"&&t.street!=="river")return false;
+  if(info.draw)return false; /* 聽牌半詐唬加注不受抓詐唬禁令限制 */
+  var ratio=callAmt/Math.max(1,pot-callAmt);
+  if(ratio<0.4)return false;
+  if(info.cat===0)return true;
+  if(info.cat===1&&info.pairRank<info.boardTop)return true;
+  if(t.street==="river"&&info.cat===1&&ratio>=0.75)return true;
+  if(t.street==="turn"&&info.cat===1&&ratio>=1)return true;
+  return false;
+}
+/* P2：半詐唬加注頻率依風格補上——浪子／乳頭／鬆兇 PRO 的聽牌
+   面對下注明顯更常反加，石頭只偶爾、牆壁／小白不補（跟注本色）。 */
+function postflopSemiBluffBoost(t,a,n,oppCount){
+  if(!t||t.street==="preflop"||t.street==="river")return 0;
+  var info=postflopDrawInfo(t,a);
+  if(!info.draw||info.cat>1)return 0;
+  var strong=info.flushDraw&&info.straightOuts>=4;
+  var boost=n.key==="maniac"?(strong?0.24:0.19)
+    :n.isPro||n.key==="fox"?(strong?0.11:0.08)
+    :n.key==="rock"?0.03:0;
+  if(oppCount>=3)boost*=0.45;
+  else if(oppCount===2)boost*=0.7;
+  return boost;
+}
+/* P0：尺寸封頂——河牌一對價值下注不再自動變全下（依侵略性封在
+   約 0.85–1.0 倍底池，低 SPR 才允許打到全下）；多人池聽牌加注
+   尺寸封在約 0.7–0.8 倍底池加當前注額，不因底池大就梭哈；
+   轉牌一對加注同理封頂。強成牌（兩對以上）不受影響。 */
+function postflopSizeCap(t,a,n,pot,kt,total,minRaiseTo,oppCount){
+  if(!t||t.street==="preflop"||pot<=0)return kt;
+  var info=postflopDrawInfo(t,a);
+  var spr=a.stack/Math.max(1,pot);
+  var frac=null;
+  if(t.street==="river"&&info.cat<=1&&spr>0.9)
+    frac=n.aggression>=0.85?1.0:0.85;
+  else if(t.street!=="river"&&oppCount>=2&&info.draw&&info.cat<=1&&spr>0.8)
+    frac=oppCount>=3?0.8:0.7;
+  else if(t.street==="turn"&&info.cat<=1&&t.currentBet>0&&spr>1)
+    frac=0.9;
+  if(frac==null)return kt;
+  var capTo=t.currentBet+Math.max(t.minRaise,pot*frac);
+  if(kt>capTo&&capTo<total*0.94)
+    return Math.max(minRaiseTo,Math.min(capTo,total));
+  return kt;
+}
+window.__postflopDrawInfo=postflopDrawInfo;
+window.__postflopRaiseGuard=postflopRaiseGuard;
+window.__postflopSemiBluffBoost=postflopSemiBluffBoost;
+window.__postflopSizeCap=postflopSizeCap;
 function proRiverBluffCatch(t,e,a,n,pot,callAmt,oppCount){
-  if(!t||t.street!=="river"||!a||!n||!n.isPro)return null;
+  /* P0：抓詐唬／範圍感知推廣到所有風格（不再只有 PRO），並涵蓋轉牌
+     面對大注的一對以下牌；聽牌在轉牌有真實權益，不套用（走賠率邏輯）。
+     風格差異由 persAdj 縮放與黏性下限／上限保留：石頭／龜頭棄得乾脆、
+     浪子／乳頭英雄跟注多、牆壁／小白／懶毛黏但封頂約 88–90%。 */
+  if(!t||(t.street!=="river"&&t.street!=="turn")||!a||!n)return null;
   var board=t.board||[],hole=a.hole||[];
-  if(board.length!==5||hole.length!==2||callAmt<=0)return null;
+  if(board.length!==(t.street==="river"?5:4)||hole.length!==2||callAmt<=0)return null;
+  if(t.street==="turn"&&postflopDrawInfo(t,a).draw)return null;
   var need=callAmt/(pot+callAmt);
   var live=td(t).filter(function(j){return j.id!==e});
   var agg=null;
@@ -1314,8 +1422,8 @@ function proRiverBluffCatch(t,e,a,n,pot,callAmt,oppCount){
   if(!agg)return null;
   var potStart=Math.max(1,pot-t.players.reduce(function(sum,j){return sum+(j.bet||0)},0));
   var sizeRatio=t.currentBet/potStart;
-  var large=need>=0.19||(agg.allIn&&need>=0.15)||sizeRatio>=0.85||callAmt>=a.stack*0.6;
-  if(!large||need<0.13)return null;
+  var large=need>=0.155||(agg.allIn&&need>=0.14)||sizeRatio>=0.6||callAmt>=a.stack*0.6;
+  if(!large||need<0.115)return null;
   /* 解析逐街行動，判斷對手線路強度 */
   var street="preflop",aggBet={flop:false,turn:false},aggCall={flop:false,turn:false};
   var aggCheckRiver=false,aggRaisedRiver=false,proRiverBet=false,priorRiverBet=false;
@@ -1392,6 +1500,10 @@ function proRiverBluffCatch(t,e,a,n,pot,callAmt,oppCount){
     tier="boardmade";
     q=cat>=4?-0.04:(Math.max(holeRanks[0],holeRanks[1])===14?0.015:-0.025);
   }
+  /* 頂對／超對／兩對面對中小注仍可薄價值加注，走原本邏輯；
+     面對大注才收斂成抓詐唬的跟注／棄牌，不反加全下。 */
+  if((tier==="top"||tier==="overpair")&&need<0.21&&!checkRaise)return null;
+  if(tier==="twopair"&&need<0.19&&!checkRaise)return null;
   /* 阻擋牌：阻擋價值牌（同花 A/K、順子關鍵張、頂張）加分；
      阻擋詐唬牌（錯過同花聽牌的花色、錯過順子聽牌的張）扣分 */
   var windows=[[14,5,4,3,2]];
@@ -1421,7 +1533,7 @@ function proRiverBluffCatch(t,e,a,n,pot,callAmt,oppCount){
       if(inBoard===3){vStraight=Math.max(vStraight,0.5);bStraight=Math.max(bStraight,0.45);}
       else if(inBoard===2)bStraight=Math.max(bStraight,0.28);
       var inTurn=w.filter(function(r){return turnUniq.indexOf(r)>=0}).length;
-      if(inTurn===3&&turnUniq.indexOf(c.rank)<0&&c.rank!==board[4].rank)
+      if(board[4]&&inTurn===3&&turnUniq.indexOf(c.rank)<0&&c.rank!==board[4].rank)
         bStraight=Math.max(bStraight,0.5);
     });
     vBlock+=vStraight*dupRank;bBlock+=bStraight*dupRank;
@@ -1436,9 +1548,9 @@ function proRiverBluffCatch(t,e,a,n,pot,callAmt,oppCount){
   /* 牌面紋理：錯過聽牌多代表詐唬組合多；乾燥或聽牌完成則偏價值 */
   var maxSuit=Math.max(suitCounts[0],suitCounts[1],suitCounts[2],suitCounts[3]);
   var missedFlush=suitCounts.indexOf(2)>=0;
-  var missedStraight=windows.some(function(w){
+  var missedStraight=board[4]?windows.some(function(w){
     return w.filter(function(r){return turnUniq.indexOf(r)>=0}).length===3&&w.indexOf(board[4].rank)<0;
-  });
+  }):false;
   var straightPossible=windows.some(function(w){
     return w.filter(function(r){return uniq.indexOf(r)>=0}).length>=3;
   });
@@ -1450,8 +1562,8 @@ function proRiverBluffCatch(t,e,a,n,pot,callAmt,oppCount){
   if(!missedFlush&&!missedStraight&&maxSuit<=2&&!straightPossible)textureAdj-=0.025;
   /* 對手詐唬占比：依線路強度、尺寸、紋理、對手風格與人數調整 */
   var bluffShare=0.27;
-  var aggStreets=(aggBet.flop?1:0)+(aggBet.turn?1:0);
-  var aggCalls=(aggCall.flop?1:0)+(aggCall.turn?1:0);
+  var aggStreets=(aggBet.flop?1:0)+(t.street==="river"&&aggBet.turn?1:0);
+  var aggCalls=(aggCall.flop?1:0)+(t.street==="river"&&aggCall.turn?1:0);
   if(aggStreets===2)bluffShare-=0.07;
   else if(aggStreets===1)bluffShare-=0.032;
   if(aggStreets===0&&aggCalls===2)bluffShare-=0.05;
@@ -1477,9 +1589,15 @@ function proRiverBluffCatch(t,e,a,n,pot,callAmt,oppCount){
   if(live.some(function(j){return j.id!==agg.id&&j.bet>=t.currentBet}))bluffShare-=0.05;
   bluffShare=Math.max(0.06,Math.min(0.42,bluffShare));
   /* 個人風格與錦標賽生存壓力 */
-  var persAdj=(n.stickiness-0.45)*0.10+(n.aggression-0.65)*0.04-(n.tightness-0.55)*0.06;
-  persAdj=Math.max(-0.05,Math.min(0.05,persAdj));
-  var est=bluffShare+q+vBlock*0.04-bBlock*0.05+persAdj;
+  var persAdj=(n.stickiness-0.45)*0.085+(n.aggression-0.65)*0.04-(n.tightness-0.55)*0.04;
+  if(n.isPro)persAdj=Math.max(-0.05,Math.min(0.05,persAdj));
+  else persAdj=Math.max(-0.07,Math.min(0.07,persAdj*1.35));
+  var specialBase=String(a.name||"").replace(/\d+$/,"");
+  if(specialBase==="龜頭")persAdj-=0.008;
+  else if(specialBase==="乳頭")persAdj+=0.01;
+  /* 轉牌一對還有補牌與隱含賠率，估計勝率比河牌同牌型高一點 */
+  var est=bluffShare+q+vBlock*0.04-bBlock*0.05+persAdj
+    +(t.street==="turn"?0.045:0)+(n.isPro?0:0.01);
   var noiseAmp=0.012+(1-(n.skill!=null?n.skill:0.85))*0.05;
   est+=(Math.random()-0.5)*2*noiseAmp;
   var margin=0.006;
@@ -1493,17 +1611,29 @@ function proRiverBluffCatch(t,e,a,n,pot,callAmt,oppCount){
     else if(effFrac<=0.3)margin-=0.004;
   }
   var diff=est-need-margin;
-  if(diff<-0.05)return{callProb:0,est:est,need:need,bluffShare:bluffShare,
+  /* 牆壁／小白／懶毛保留跟注站黏性：抓詐唬牌面對大注仍多半跟，
+     但不再 100% 照單全收，過牌加注全下與超大注時明顯收斂。 */
+  var stickyFloor=0;
+  if(!n.isPro&&(n.key==="wall"||n.key==="fish")
+    &&tier!=="high"&&tier!=="bottom"&&tier!=="boardpair"){
+    stickyFloor=specialBase==="懶毛"?0.85:n.key==="wall"?0.82:0.68;
+    stickyFloor-=Math.max(0,need-0.30)*1.1+(checkRaise?0.18:0)
+      +(t.street==="turn"?0.04:0);
+    stickyFloor=Math.max(0.12,stickyFloor);
+  }
+  if(diff<-0.05)return{callProb:stickyFloor,est:est,need:need,bluffShare:bluffShare,
     quality:q,vBlock:vBlock,bBlock:bBlock,tier:tier,checkRaise:checkRaise};
   var floor=Math.max(0.005,Math.min(0.06,
     0.015+Math.max(0,n.stickiness-0.4)*0.05
     +Math.max(0,n.aggression-0.75)*0.04
     -Math.max(0,n.tightness-0.7)*0.03));
-  var cap=0.97;
-  if(tier==="high")cap=0.52+Math.max(0,diff)*1.2;
-  else if(tier==="bottom")cap=0.32+Math.max(0,diff)*1.5;
-  else if(tier==="boardpair")cap=0.78+Math.max(0,diff);
-  var callProb=Math.max(floor,Math.min(cap,0.5+diff*6));
+  var cap=n.key==="wall"&&!n.isPro?0.88
+    :n.key==="fish"&&!n.isPro?0.90
+    :n.key==="maniac"&&!n.isPro?0.94:0.97;
+  if(tier==="high")cap=Math.min(cap,0.52+Math.max(0,diff)*1.2);
+  else if(tier==="bottom")cap=Math.min(cap,0.32+Math.max(0,diff)*1.5);
+  else if(tier==="boardpair")cap=Math.min(cap,0.78+Math.max(0,diff));
+  var callProb=Math.max(floor,stickyFloor,Math.min(cap,0.5+diff*6));
   return{callProb:callProb,est:est,need:need,bluffShare:bluffShare,
     quality:q,vBlock:vBlock,bBlock:bBlock,tier:tier,checkRaise:checkRaise};
 }
@@ -1779,6 +1909,9 @@ function pfRangeDecision(ctx){
      鬆弱／跟注站（agg<0.4）保留平跟魚性。 */
   if(q>=0.86)raiseProb=Math.max(raiseProb,
     agg<0.4?0.35+agg*0.45:0.96);
+  /* P1：牆壁／小白／懶毛 AA/KK 跛入封頂——被動本色保留，
+     但頂端牌多半還是會加注，不再近六成跛入。 */
+  if(q>=0.96&&agg<0.4)raiseProb=Math.max(raiseProb,0.72);
   else if(q>=0.80&&agg>=0.55)raiseProb=Math.max(raiseProb,0.93);
   if(!ctx.canRaise)raiseProb=0;
   var premium=q>=0.925;
@@ -1811,6 +1944,13 @@ function pfRangeDecision(ctx){
   if(openThr==null)openThr=0.68;
   var thr=openThr+tightShift+tableShift+icmShift+spShift+anteShift
     +(eff<=20&&eff>12?0.01:0);
+  /* P1：後位開池範圍放寬（浪子／乳頭／鬆兇 PRO）——BTN/CO 偷盲
+     範圍比一般風格再寬一截，前位維持紀律。 */
+  if(!ctx.facing&&tight<=0.42&&agg>=0.8){
+    if(pos==="BTN")thr-=0.028;
+    else if(pos==="CO")thr-=0.02;
+    else if(pos==="SB")thr-=0.015;
+  }
   var limpers=ctx.limpers||0,callers=ctx.callers||0;
   /* ---------- 未開池：開池／跛入／隔離 ---------- */
   if(!ctx.facing){
@@ -1834,6 +1974,11 @@ function pfRangeDecision(ctx){
           +icmShift+spShift;
       if(own<=12){
         var sbJamThr=sbRaiseThr-0.04-(12-own)*0.014;
+        /* P2：短碼風格差異——鬆兇／狡猾偶爾小加注代替全下 */
+        if(own>=10&&qe>=sbJamThr
+          &&Math.random()<(agg>=0.85?0.18:agg>=0.6?0.10:agg>=0.4?0.05:0)){
+          var sbMini=raiseToBB(2.2*sizeF);if(sbMini)return sbMini;
+        }
         if(Math.random()<mix(qe-sbJamThr)&&(agg>=0.4||q>=0.85
           ||Math.random()<raiseProb+0.35)){
           var sbJam=jam();if(sbJam)return sbJam;
@@ -1861,7 +2006,8 @@ function pfRangeDecision(ctx){
         if(isoRaise)return isoRaise;
       }
       var overP=mix(qe-overThr);
-      if(qe>=isoThr)overP=Math.max(overP,0.92);
+      if(q>=0.925)overP=1; /* P1：AA/KK 不棄牌 */
+      else if(qe>=isoThr)overP=Math.max(overP,0.92);
       return Math.random()<overP?{type:"call"}:{type:"fold"};
     }
     /* 首次開池 */
@@ -1871,12 +2017,19 @@ function pfRangeDecision(ctx){
       var stealW=(pos==="BTN"||pos==="CO"?0.035:pos==="HJ"?0.02:0)
         *Math.max(0.4,Math.min(1,(13-own)/5));
       var jamThr=thr+0.01-(12-own)*0.014-stealW;
+      /* P2：10–12BB 風格差異——浪子／乳頭／鬆兇 PRO 偶爾小加注
+         誘發、老狐狸次之、石頭／龜頭推棄純粹、牆壁／小白跛入較寬。 */
+      if(own>=10&&qe>=jamThr
+        &&Math.random()<(agg>=0.85?0.18:agg>=0.6?0.10:agg>=0.4?0.05:0)){
+        var miniRaise=raiseToBB(2.1*sizeF);if(miniRaise)return miniRaise;
+      }
       if(Math.random()<mix(qe-jamThr)&&(agg>=0.4||q>=0.85
         ||Math.random()<raiseProb+0.35)){
         var jamAct=jam();if(jamAct)return jamAct;
       }
       /* 被動性格短碼偶爾跛入埋伏／看便宜翻牌，其餘棄牌 */
-      var limpShort=agg<0.4&&Math.random()<mix(qe-(jamThr-0.09));
+      var limpShort=agg<0.4&&Math.random()<mix(qe-(jamThr
+        -(n.key==="wall"?0.14:n.key==="fish"?0.11:0.09)));
       return limpShort?{type:"call"}:{type:"fold"};
     }
     var limpWidth=0.015+Math.max(0,0.55-agg)*0.35
@@ -1895,9 +2048,21 @@ function pfRangeDecision(ctx){
       var openRaise=raiseToBB(Math.min(eff>=50?3.1:2.8,baseSize*sizeF));
       if(openRaise)return openRaise;
     }
+    /* P1：浪子／乳頭／鬆兇 PRO 後位垃圾牌保留 1–3% 開池尾巴，
+       不再 72o／Q5o 這類牌在 BTN/CO 永遠不偷（前位不套用）。 */
+    if((pos==="BTN"||pos==="CO")&&eff>=18&&q>=0.14&&q<thr
+      &&n.key==="maniac"&&agg>=0.85){
+      var tailP=Math.min(0.035,(pos==="BTN"?0.03:0.02)
+        *Math.min(1.4,(bluff||0.1)/0.2));
+      if(Math.random()<tailP){
+        var tailRaise=raiseToBB((pos==="BTN"?2.15:2.25)*sizeF);
+        if(tailRaise)return tailRaise;
+      }
+    }
     var limpFactor=agg<0.4?1:clamp(1.15-agg,0.25,0.6);
     var limpP=mix(qe-limpThr)*limpFactor;
-    if(qe>=thr)limpP=Math.max(limpP,0.92); /* 範圍內沒加注就跛入，不棄強牌 */
+    if(q>=0.925)limpP=1; /* P1：AA/KK 棄牌率歸零 */
+    else if(qe>=thr)limpP=Math.max(limpP,0.92); /* 範圍內沒加注就跛入，不棄強牌 */
     return Math.random()<limpP?{type:"call"}:{type:"fold"};
   }
   /* ---------- 面對單一開池（含跟注者擠壓） ---------- */
@@ -1908,6 +2073,9 @@ function pfRangeDecision(ctx){
   if(pos==="BB"){
     contThr=0.625-openerH*0.17+tightShift*0.8-(stick-0.48)*0.07
       +(curBB-2.2)*0.045+icmShift+spShift+tableShift*0.7+anteShift;
+    /* P1：石頭／Hellmuth／龜頭大盲防守放寬——緊型玩家在大盲
+       已投入且關門行動，對後位開池不該守得比均衡還緊。 */
+    if(tight>=0.8)contThr-=openerH>=0.8?0.018:0.012;
   }else if(pos==="SB"){
     contThr=0.735-openerH*0.13+tightShift-(stick-0.48)*0.04
       +(curBB-2.2)*0.04+icmShift+spShift+tableShift*0.7;
@@ -2130,7 +2298,7 @@ function pfReRaiseDecision(ctx){
   return{type:"fold"};
 }
 window.__pfReRaiseDecision=pfReRaiseDecision;
-function fg(t,e){let a=t.players[e],n=a?effectivePersonality(a):null;if(!a||!n)return{type:"fold"};let l=Math.random,i=dr(t),s=Math.min(t.currentBet-a.bet,a.stack),c=a.bet+a.stack,u=Math.min(t.currentBet+t.minRaise,c),o=td(t).filter((j)=>j.id!==e).length,h=Q2(t,e),g=t.street==="preflop",f=Wf(a.hole,t.board,o,170),m=s>0,v=m?0.86-n.tightness*0.08:0.97,S=f*(v+(n.skill||0)*0.04),T=S*(o+1),d=z2(a.hole),p=a.canRaise&&c>t.currentBet&&a.stack>s,y=(j)=>{let kt=Math.max(u,H2(j,t.bigBlind));if(typeof effJamTo==="number"&&effJamTo<c*0.75&&kt>effJamTo)kt=Math.max(u,effJamTo);if(kt>=c*0.75)kt=c;else{let sg=n.isPro?0.055:n.key==="wall"||n.key==="fish"?0.17:0.105;kt=H2(kt*Math.exp((l()+l()+l()-1.5)*sg)*(l()<(n.isPro?0.006:0.02)?(l()<0.5?1.55:0.6):1),t.bigBlind);kt=Math.max(u,Math.min(kt,c*0.82));if(typeof effJamTo==="number"&&effJamTo<c*0.75)kt=Math.max(u,Math.min(kt,effJamTo*1.05))}if(!g&&kt<c){let cap=t.currentBet+Math.max(t.minRaise,i*(n.aggression>=0.85?1.6:1.1));if(T<2.4&&kt>cap)kt=Math.max(u,Math.min(cap,c));let fl=t.currentBet+Math.max(t.minRaise,i*0.18);if(kt<fl)kt=Math.min(fl,c)}return{type:"raise",raiseTo:Math.round(Math.min(kt,c))}},x=()=>{let j=i+s,kt=Math.max(0.3,Math.min(1.15,0.38+n.aggression*0.5+(l()+l()-1)*0.34))*(n.betSize||1);return t.currentBet+Math.max(t.minRaise,j*kt)},A=(a.stack+a.bet)/Math.max(1,t.bigBlind),B=t.mode==="tournament"&&A<=12,
+function fg(t,e){let a=t.players[e],n=a?effectivePersonality(a):null;if(!a||!n)return{type:"fold"};let l=Math.random,i=dr(t),s=Math.min(t.currentBet-a.bet,a.stack),c=a.bet+a.stack,u=Math.min(t.currentBet+t.minRaise,c),o=td(t).filter((j)=>j.id!==e).length,h=Q2(t,e),g=t.street==="preflop",f=Wf(a.hole,t.board,o,170),m=s>0,v=m?0.86-n.tightness*0.08:0.97,S=f*(v+(n.skill||0)*0.04),T=S*(o+1),d=z2(a.hole),p=a.canRaise&&c>t.currentBet&&a.stack>s,y=(j)=>{let kt=Math.max(u,H2(j,t.bigBlind));if(typeof effJamTo==="number"&&effJamTo<c*0.75&&kt>effJamTo)kt=Math.max(u,effJamTo);if(kt>=c*0.75)kt=c;else{let sg=n.isPro?0.055:n.key==="wall"||n.key==="fish"?0.17:0.105;kt=H2(kt*Math.exp((l()+l()+l()-1.5)*sg)*(l()<(n.isPro?0.006:0.02)?(l()<0.5?1.55:0.6):1),t.bigBlind);kt=Math.max(u,Math.min(kt,c*0.82));if(typeof effJamTo==="number"&&effJamTo<c*0.75)kt=Math.max(u,Math.min(kt,effJamTo*1.05))}if(!g){let cap=t.currentBet+Math.max(t.minRaise,i*(n.aggression>=0.85?1.6:1.1));if(T<2.4&&kt>cap)kt=Math.max(u,Math.min(cap,c));try{kt=postflopSizeCap(t,a,n,i,kt,c,u,o)}catch(capErr){}let fl=t.currentBet+Math.max(t.minRaise,i*0.18);if(kt<c&&kt<fl)kt=Math.min(fl,c)}return{type:"raise",raiseTo:Math.round(Math.min(kt,c))}},x=()=>{let j=i+s,kt=Math.max(0.3,Math.min(1.15,0.38+n.aggression*0.5+(l()+l()-1)*0.34))*(n.betSize||1);return t.currentBet+Math.max(t.minRaise,j*kt)},A=(a.stack+a.bet)/Math.max(1,t.bigBlind),B=t.mode==="tournament"&&A<=12,
 spCtx=(window.__specialAiContext||{}),sp=spCtx.special||null,
 spCover=td(t).some((j)=>j.id!==e&&(j.allIn||j.stack+j.bet<=t.bigBlind*15)&&a.stack+a.bet>j.stack+j.bet),
 spBubble=sp==="satellite"&&spCtx.remaining!=null&&spCtx.ticketSeats!=null&&spCtx.remaining<=spCtx.ticketSeats+2,
@@ -3675,6 +3843,53 @@ if(g&&Sc(t).length===2){
       }
     }
   }catch(trapErr){}
+
+  /* P2：下注頻率去飽和（c-bet／第二槍／河牌價值注加入過牌混合）：
+     原本頂對與空氣 c-bet 幾乎 100% 下注、河牌頂對 100% 下注，
+     真人會依風格混入過牌——慢打型／老狐狸過牌多、浪子／鬆兇少、
+     牆壁／小白被動本色保留。強成牌在濕潤／多人池少過牌保護牌力，
+     空氣牌過牌混合讓詐唬頻率回到分層水準而非飽和。 */
+  if(!g&&s===0&&a.bet===0&&t.board&&t.board.length>=3&&!trapCheck){
+    try{
+      var cmInfo=postflopDrawInfo(t,a);
+      var cmSlow=n.slowplay!=null?n.slowplay
+        :({fox:0.3,rock:0.14,maniac:0.08,wall:0.22,fish:0.2}[n.key]||0.18);
+      var cmBase=String(a.name||"").replace(/\d+$/,"");
+      var cmP=0;
+      if(t.street==="flop"){
+        if(cmInfo.cat>=3)cmP=0.04+cmSlow*0.18;
+        else if(cmInfo.cat===2)cmP=0.06+cmSlow*0.25;
+        else if(cmInfo.cat===1)
+          cmP=Math.max(0.07,Math.min(0.28,
+            0.14+(cmSlow-0.2)*0.3-n.aggression*0.06));
+        else if(cmInfo.draw)
+          cmP=n.key==="wall"||n.key==="fish"?0.05
+            :n.key==="maniac"?0.06:0.12;
+        else cmP=n.isPro?Math.max(0.12,0.30-(n.bluff||0.1)*0.55)
+          :cmBase==="龜頭"?0.34:cmBase==="乳頭"?0.16:cmBase==="懶毛"?0.04
+          :n.key==="rock"?0.38:n.key==="fox"?0.30:n.key==="maniac"?0.18
+          :n.key==="wall"?0.04:0.06;
+      }else if(t.street==="turn"){
+        if(cmInfo.cat>=3)cmP=0.03+cmSlow*0.15;
+        else if(cmInfo.cat===2)cmP=0.05+cmSlow*0.18;
+        else if(cmInfo.cat===1)
+          cmP=Math.max(0.05,Math.min(0.2,
+            0.10+(cmSlow-0.2)*0.25-n.aggression*0.04));
+        else if(!cmInfo.draw)
+          cmP=n.key==="wall"||n.key==="fish"?0.02
+            :n.key==="maniac"?0.04:0.08;
+      }else if(t.street==="river"){
+        if(cmInfo.cat>=3)cmP=0.03+cmSlow*0.10;
+        else if(cmInfo.cat===2)cmP=0.05+cmSlow*0.12;
+        else if(cmInfo.cat===1)
+          cmP=Math.max(0.08,Math.min(0.30,
+            0.16+(cmSlow-0.2)*0.25-n.aggression*0.05));
+      }
+      if(o>=3)cmP*=0.45;
+      else if(o===2)cmP*=0.75;
+      if(cmP>0&&l()<cmP)return{type:"check"};
+    }catch(cmErr){}
+  }
 /* 多人桌翻牌前首次行動走範圍層 pfRangeDecision（位置門檻＋性格參數映射）；
    面對全下、已行動過面對再加注、弱 Ax 防護／多人全下防護觸發時不套用，
    回到下方通用引擎與硬門檻。 */
@@ -3704,7 +3919,7 @@ if(pfFirst&&pfFacing){
 if(pfFirst&&!pfFacing){
   if(pfLimpers>=1)z-=0.3+Math.min(3,pfLimpers)*0.12;
   else if(pfBubble||pfFT){if(pfMedium)z+=0.18;if(pfBig)z-=0.22}
-}}z+=icmZAdj+posZAdj+cashZAdj+proZAdj+humZAdj+oppZAdj;window.__lastAiCore={T:T,S:S,z:z,d:d,o:o,effBB:effBBNow,spr:effSprNow,pro:!!n.isPro};var prc=(!g&&n.isPro)?proRiverBluffCatch(t,e,a,n,i,s,o):null;if(prc)return{type:l()<Math.min(0.98,prc.callProb*icmPrcMul)?"call":"fold"};let gt=!proWeakAxGuard&&!rrGuard&&!mwGuard&&(p&&!E&&O<(g?1.15:0.9)&&o<=3&&T>0.75&&T<(g?1.75:1.5)&&l()<n.bluff*0.55+cashBluffAdd+proBluffAdd+humBluffAdd+oppBluffAdd)||(!proWeakAxGuard&&(pfBluffSq||pfBluff3));if(p&&!E&&!trapCall&&(T>z||gt||cashJam||proJam)){if(cashJam||proJam||T>3.4||a.stack>i*0.8||l()<0.35+n.aggression*0.65){let j=(cashJam||proJam)?effJamTo:g?((pfShortJam&&(pfSqueezeSpot||pfVsOpen)&&A<=22)||(pfTourn&&A<=13&&pfFirst)?c:pfSqueezeSpot?t.currentBet*(3.2+Math.min(3,pfCallers)*0.55)*(0.8+0.2*(n.betSize||1)):pfFirst&&pfLimpers>=1?t.bigBlind*(3+Math.min(3,pfLimpers))*(0.8+0.2*(n.betSize||1)):t.currentBet*((h>=0.75?2.75+n.aggression*0.35:3.15+n.aggression*0.45)+(pfVsOpen&&pfDepth>0.5?0.15:0))*(0.8+0.2*(n.betSize||1))):x();return y(j*icmSizeMul*cashSizeMul*proSizeMul*humSizeMul*oppSizeMul)}}let ut=((n.tightness-0.5)*0.14-n.stickiness*0.09)*(1-(n.skill||0)*0.25)-spLoose+spTight;if(B)ut-=0.05;if(g){if(ut+=(0.55-h)*0.06,s<=t.bigBlind)ut-=0.05+(1-n.tightness)*0.06;let[j,kt]=a.hole;if(!!j&&!!kt&&(j.rank===kt.rank||j.suit===kt.suit&&Math.abs(j.rank-kt.rank)<=2)&&s<=t.bigBlind*4&&a.stack>s*12)ut-=0.07;if(n.easterEgg==="T2"&&a.hole.some((c)=>c.rank===10)&&a.hole.some((c)=>c.rank===2))ut-=0.3;/* 強牌面對翻前大加注／全下：QQ/JJ/AK/AQ/99（d>=9）不因多位未行動者稀釋勝率而棄牌；注額越大（範圍越強）調整越小，泡沫／ICM 的 ut 加項仍在後面疊加 */if(d>=8&&t.currentBet>t.bigBlind*3.6)ut-=((d>=12?0.17:0.15)+(a.hole[0].rank+a.hole[1].rank===27?0.1:0))*(s<=t.bigBlind*30?1:s<=t.bigBlind*50?0.6:0.25);
+}}z+=icmZAdj+posZAdj+cashZAdj+proZAdj+humZAdj+oppZAdj;window.__lastAiCore={T:T,S:S,z:z,d:d,o:o,effBB:effBBNow,spr:effSprNow,pro:!!n.isPro};var prc=(!g)?proRiverBluffCatch(t,e,a,n,i,s,o):null;if(prc)return{type:l()<Math.min(0.98,prc.callProb*icmPrcMul)?"call":"fold"};let gt=!proWeakAxGuard&&!rrGuard&&!mwGuard&&(p&&!E&&O<(g?1.15:0.9)&&o<=3&&(T>0.75||postflopSemiBluffBoost(t,a,n,o)>0.12&&T>0.45)&&T<(g?1.75:1.5)&&l()<n.bluff*0.55+cashBluffAdd+proBluffAdd+humBluffAdd+oppBluffAdd+postflopSemiBluffBoost(t,a,n,o))||(!proWeakAxGuard&&(pfBluffSq||pfBluff3));if(p&&!E&&!trapCall&&!postflopRaiseGuard(t,a,n,s,i,o)&&(T>z||gt||cashJam||proJam)){if(cashJam||proJam||T>3.4||a.stack>i*0.8||l()<0.35+n.aggression*0.65){let j=(cashJam||proJam)?effJamTo:g?((pfShortJam&&(pfSqueezeSpot||pfVsOpen)&&A<=22)||(pfTourn&&A<=13&&pfFirst)?c:pfSqueezeSpot?t.currentBet*(3.2+Math.min(3,pfCallers)*0.55)*(0.8+0.2*(n.betSize||1)):pfFirst&&pfLimpers>=1?t.bigBlind*(3+Math.min(3,pfLimpers))*(0.8+0.2*(n.betSize||1)):t.currentBet*((h>=0.75?2.75+n.aggression*0.35:3.15+n.aggression*0.45)+(pfVsOpen&&pfDepth>0.5?0.15:0))*(0.8+0.2*(n.betSize||1))):x();return y(j*icmSizeMul*cashSizeMul*proSizeMul*humSizeMul*oppSizeMul)}}let ut=((n.tightness-0.5)*0.14-n.stickiness*0.09)*(1-(n.skill||0)*0.25)-spLoose+spTight;if(B)ut-=0.05;if(g){if(ut+=(0.55-h)*0.06,s<=t.bigBlind)ut-=0.05+(1-n.tightness)*0.06;let[j,kt]=a.hole;if(!!j&&!!kt&&(j.rank===kt.rank||j.suit===kt.suit&&Math.abs(j.rank-kt.rank)<=2)&&s<=t.bigBlind*4&&a.stack>s*12)ut-=0.07;if(n.easterEgg==="T2"&&a.hole.some((c)=>c.rank===10)&&a.hole.some((c)=>c.rank===2))ut-=0.3;/* 強牌面對翻前大加注／全下：QQ/JJ/AK/AQ/99（d>=9）不因多位未行動者稀釋勝率而棄牌；注額越大（範圍越強）調整越小，泡沫／ICM 的 ut 加項仍在後面疊加 */if(d>=8&&t.currentBet>t.bigBlind*3.6)ut-=((d>=12?0.17:0.15)+(a.hole[0].rank+a.hole[1].rank===27?0.1:0))*(s<=t.bigBlind*30?1:s<=t.bigBlind*50?0.6:0.25);
 if(pfFirst&&pfFacing){
   var pfTight=0;
   if(pfCold){
