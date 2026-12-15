@@ -31919,7 +31919,8 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
         .pf-spec-winamt{font-size:8.5px;padding:0 4px}
         .pf-spec-clock{left:34px;right:6px;top:-2px}
 
-        /* 浮動標籤：勝率貼名牌下緣，倒數取代勝率位置，
+        /* 浮動標籤：勝率貼名牌下緣，倒數原本取代勝率位置
+           （思考時藏勝率），已由文末修正改到底牌上方並存；
            動作只保留過牌（其餘由下注膠囊／播報說明） */
         .pf-spec-eq{right:5px;bottom:-8px;font-size:8.5px;
           line-height:15px;padding:0 5px}
@@ -32365,6 +32366,25 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
         .pf-spec-table .pf-spec-deck::before{width:23px;height:23px}
         .pf-spec-table .pf-spec-deckstack{width:14px;height:20px;translate:7px 5px}
         .pf-spec-table{--spec-deck-y:26px;--spec-hole-dy:-12px}
+      }
+    </style>
+    <style>
+      /* ===== 手機 LIVE：思考倒數不再覆蓋勝率 =====
+         原本思考膠囊與勝率共用名牌下方同一列，思考時勝率被
+         display:none 藏起來，思考者看不到勝率。同列並排會往
+         桌心擠、壓到該座的下注膠囊；往下疊第二列會壓到上方
+         座位的下注膠囊（上中座）或超出桌底（下中座）。改把
+         思考膠囊移到該座底牌正上方：列間約 33px 空帶，膠囊
+         高 13px、下緣距底牌 2px、上緣距上一列勝率列約 5px；
+         上排座位膠囊在桌緣內側、與中央荷官錯開；下中座膠囊
+         距自身下注膠囊約 5px。勝率留在名牌下方原位不動，
+         兩者同時可見。桌機／平板原本就分列顯示，不受影響。 */
+      @media(max-width:640px){
+        .pf-spec-seat:has(.pf-spec-thinking) .pf-spec-eq{display:inline-block}
+        .pf-spec-table .pf-spec-thinking,
+        .pf-spec-table .pf-spec-seat.is-leftside .pf-spec-thinking{
+          left:50%;right:auto;bottom:auto;top:-15px;
+          transform:translateX(-50%);line-height:13px}
       }
     </style>
   </body>
