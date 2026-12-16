@@ -1681,7 +1681,12 @@ function huPreflopDecision(ctx){
   var suited=hole.length>=2&&hole[0].suit===hole[1].suit;
   var suitable=suited||hi===14||hi===lo||hi-lo<=2;
   var qRaw=huHandScore(hole);
-  var q=qRaw+loose+(Math.random()-0.5)*0.07*(1-(n.skill||0)*0.65);
+  /* 擬真讀牌（對手記憶／情緒，由 fg 計算後傳入）：thrShift 正=收緊，
+     bluffMul 放大／縮小詐唬頻率，sizeMul 調尺寸。頂端牌 qRaw 保護不變。 */
+  var real=ctx.real||{},rThr=real.thrShift||0,
+    rBluff=real.bluffMul||1,rSize=real.sizeMul||1;
+  betSize*=rSize;
+  var q=qRaw+loose-rThr+(Math.random()-0.5)*0.07*(1-(n.skill||0)*0.65);
   if(n.easterEgg==="T2"&&hi===10&&lo===2)q+=0.18;
   var qJam=q+Math.max(-0.16,Math.min(0.16,agg*0.35))
     -Math.max(0,0.45-n.aggression)*0.25*scale;
@@ -1752,12 +1757,12 @@ function huPreflopDecision(ctx){
   if(ctx.pos==="BB"&&!ctx.hasActed&&cur<=1.05){
     if(eff<=12){
       var jp=logistic((qJam-0.66)/0.08);
-      if(q>=0.40&&q<=0.62&&suitable)jp+=n.bluff*0.45;
+      if(q>=0.40&&q<=0.62&&suitable)jp+=n.bluff*0.45*rBluff;
       if(q>=0.90)jp*=1-slow*0.35;
       return Math.random()<clamp(jp,0,0.97)?jam():{type:"check"};
     }
     var rp2=logistic((q-(0.68-agg*0.45-(ctx.ante?0.02:0)))/0.11);
-    if(q>=0.30&&q<=0.55&&suitable)rp2+=n.bluff*0.55;
+    if(q>=0.30&&q<=0.55&&suitable)rp2+=n.bluff*0.55*rBluff;
     if(q>=0.90)rp2*=1-slow*0.45;
     if(Math.random()<clamp(rp2,0,0.97)){
       if(eff<=16&&q>=0.80&&Math.random()<0.4)return jam();
@@ -1779,7 +1784,7 @@ function huPreflopDecision(ctx){
     if(eff<=22&&q>=0.50&&q<=0.70&&suitable&&Math.random()<n.bluff*0.8)
       return jam();
     var vp=logistic((q-0.80)/0.06)*(0.30+tb*0.85)*(0.35+n.aggression*0.75);
-    var bp=(q>=0.42&&q<=0.68&&suitable)?n.bluff*1.05*(tb/0.6):0;
+    var bp=(q>=0.42&&q<=0.68&&suitable)?n.bluff*1.05*(tb/0.6)*rBluff:0;
     if(Math.random()<clamp(vp+bp,0,0.95)){
       var mult=clamp(3.1+(betSize-1)*0.7+(eff>50?0.3:0),2.7,3.9);
       return raiseToBB(cur*mult);
@@ -1802,7 +1807,7 @@ function huPreflopDecision(ctx){
         return{type:"fold"};
       }
       var rp3=logistic((q-0.86)/0.05)*(0.35+n.aggression*0.65);
-      if(q>=0.45&&q<=0.65&&suitable)rp3+=n.bluff*0.4;
+      if(q>=0.45&&q<=0.65&&suitable)rp3+=n.bluff*0.4*rBluff;
       if(Math.random()<clamp(rp3,0,0.95)){
         if(eff<=22&&q>=0.80&&Math.random()<0.55)return jam();
         return raiseToBB(cur*clamp(2.7+(betSize-1)*0.5,2.3,3.2));
@@ -1816,7 +1821,7 @@ function huPreflopDecision(ctx){
       if(eff<=25&&q>=0.76&&Math.random()<clamp(0.25+n.aggression*0.65,0,0.9))
         return jam();
       var rp4=logistic((q-0.90)/0.045)*(0.35+n.aggression*0.65);
-      if(q>=0.50&&q<=0.75&&(hi===14||suited))rp4+=n.bluff*0.5*(tb/0.6);
+      if(q>=0.50&&q<=0.75&&(hi===14||suited))rp4+=n.bluff*0.5*(tb/0.6)*rBluff;
       if(Math.random()<clamp(rp4,0,0.95))
         return eff<=30?jam():raiseToBB(cur*2.25);
       var ct2=(eff<=25?0.64:0.58)+tight-(n.stickiness-0.48)*0.10*scale;
@@ -1908,10 +1913,13 @@ function pfRangeDecision(ctx){
   icmShift=Math.min(icmShift,own<=15?0.01:0.02);
   var spShift=(ctx.spTight||0)*0.45-(ctx.spLoose||0)*0.4;
   var anteShift=ctx.ante?-0.008:0.008;
-  var sizeF=0.8+0.2*betSize;
+  /* 擬真讀牌：記憶／情緒不再被範圍層繞過（見 fg realRead） */
+  var real=ctx.real||{},rThr=real.thrShift||0,
+    rBluff=real.bluffMul||1,rSize=real.sizeMul||1;
+  var sizeF=(0.8+0.2*betSize)*rSize;
   /* 範圍內加注（而非跛入／跟注）的機率：侵略性主導，被動性格大幅降低，
      強牌（q 高）即使被動也會加注 */
-  var raiseProb=clamp(0.45+agg*0.6-(agg<0.4?0.45:0),0.05,0.97);
+  var raiseProb=clamp((0.45+agg*0.6-(agg<0.4?0.45:0))*(real.raiseMul||1),0.05,0.97);
   /* 強牌平跟只走 slowFlat（slowplay 頻率、深籌限定）；一般性格
      AK/TT/KQo 這類牌在範圍內幾乎都加注，不因 raiseProb 落空變跛入。
      鬆弱／跟注站（agg<0.4）保留平跟魚性。 */
@@ -1950,7 +1958,7 @@ function pfRangeDecision(ctx){
   var openThr={UTG:0.72,"UTG+1":0.705,MP:0.69,LJ:0.675,HJ:0.65,CO:0.60,
     BTN:0.55,SB:0.575,BB:0.74}[pos];
   if(openThr==null)openThr=0.68;
-  var thr=openThr+tightShift+tableShift+icmShift+spShift+anteShift
+  var thr=openThr+tightShift+tableShift+icmShift+spShift+anteShift+rThr
     +(eff<=20&&eff>12?0.01:0);
   /* P1：後位開池範圍放寬（浪子／乳頭／鬆兇 PRO）——BTN/CO 偷盲
      範圍比一般風格再寬一截，前位維持紀律。 */
@@ -1964,8 +1972,8 @@ function pfRangeDecision(ctx){
   if(!ctx.facing){
     if(pos==="BB"){
       if(limpers<=0||ctx.callAmt<=0&&limpers<=0)return{type:"check"};
-      var bbThr=0.75+tightShift+icmShift+spShift-Math.min(3,limpers)*0.008;
-      var bbBluff=spec>=0.5&&qe>=0.42&&Math.random()<bluff*0.3;
+      var bbThr=0.75+tightShift+icmShift+spShift+rThr-Math.min(3,limpers)*0.008;
+      var bbBluff=spec>=0.5&&qe>=0.42&&Math.random()<bluff*0.3*rBluff;
       /* 短碼大盲面對跛入：強牌直接全下收死錢，不小加注被跟注夾擊 */
       if(own<=12&&agg>=0.4&&Math.random()<mix(qe-(bbThr-0.08))*raiseProb){
         var bbJam=jam();if(bbJam)return bbJam;
@@ -1979,7 +1987,7 @@ function pfRangeDecision(ctx){
     if(pos==="SB"&&limpers<=0){
       var sbRaiseThr=thr,/* 0.575 基準＋性格／桌型移位 */
         sbLimpThr=0.42+(tight-0.58)*0.28-(stick-0.48)*0.05+tableShift*0.7
-          +icmShift+spShift;
+          +icmShift+spShift+rThr*0.7;
       if(own<=12){
         var sbJamThr=sbRaiseThr-0.04-(12-own)*0.014;
         /* P2：短碼風格差異——鬆兇／狡猾偶爾小加注代替全下 */
@@ -2058,10 +2066,16 @@ function pfRangeDecision(ctx){
     }
     /* P1：浪子／乳頭／鬆兇 PRO 後位垃圾牌保留 1–3% 開池尾巴，
        不再 72o／Q5o 這類牌在 BTN/CO 永遠不偷（前位不套用）。 */
-    if((pos==="BTN"||pos==="CO")&&eff>=18&&q>=0.14&&q<thr
-      &&n.key==="maniac"&&agg>=0.85){
+    if((pos==="BTN"||pos==="CO")&&eff>=18&&q<thr
+      &&((q>=0.14&&n.key==="maniac"&&agg>=0.85)
+        ||(q>=0.02&&(real.stealTail||0)>0))){
+      /* 身後盲注愛棄牌（記憶）時，正常以上後位偶爾拿任意兩張偷；
+         牆壁／小白幾乎不學，保留魚性 */
       var tailP=Math.min(0.035,(pos==="BTN"?0.03:0.02)
         *Math.min(1.4,(bluff||0.1)/0.2));
+      if((real.stealTail||0)>0)
+        tailP=Math.max(tailP,real.stealTail*(pos==="BTN"?1:0.7)
+          *(agg>=0.6?1:agg>=0.4?0.55:0.15));
       if(Math.random()<tailP){
         var tailRaise=raiseToBB((pos==="BTN"?2.15:2.25)*sizeF);
         if(tailRaise)return tailRaise;
@@ -2093,15 +2107,15 @@ function pfRangeDecision(ctx){
     contThr=0.755-openerH*0.10-posBonus+tightShift*0.9-(stick-0.48)*0.05
       +(curBB-2.2)*0.04+icmShift+spShift+tableShift*0.7;
   }
-  contThr+=Math.min(3,callers)*0.025;
+  contThr+=Math.min(3,callers)*0.025+rThr;
   var valueThr=0.875-openerH*0.03-(threeBet-0.55)*0.09-(agg-0.65)*0.04
     +tightShift*0.5+(pos==="BB"?0.01:pos==="SB"?-0.01:0)
-    +Math.min(2,callers)*0.012;
+    +Math.min(2,callers)*0.012+rThr*0.5;
   var bluffCand=(suited&&hi===14&&lo<=5&&q<0.82)
     ||(spec>=0.8&&q>=0.38&&q<=0.68)
     ||(suited&&q>=0.68&&q<=0.80&&gap<=1);
   var bluffProb=bluffCand?bluff*(0.55+threeBet)*(callers>=1?1.25:1)
-    *(eff>=25?1:eff>=18?0.6:0.25):0;
+    *(eff>=25?1:eff>=18?0.6:0.25)*rBluff:0;
   /* 短籌碼面對開池：再全下範圍為主 */
   if(eff<=20&&own<=24){
     var reshoveThr=valueThr-0.06-(20-eff)*0.006-openerH*0.04
@@ -2205,6 +2219,8 @@ function pfReRaiseDecision(ctx){
   var own=ctx.ownBB!=null?ctx.ownBB:eff;
   /* 性格位移封頂：風格差異保留，但不塌成全跟／全棄 */
   var styleThr=clamp((tight-0.58)*0.10-(stick-0.48)*0.05,-0.03,0.03);
+  var real=ctx.real||{},rThr=real.thrShift||0,
+    rBluff=real.bluffMul||1,rSize=real.sizeMul||1;
   var icmShift=0,pressure=ctx.icmPressure||0,rel=ctx.icmRelStack!=null?ctx.icmRelStack:1;
   if(pressure>0.3&&rel>=0.55&&rel<=1.6)icmShift=Math.min(0.02,0.03*pressure);
   if((ctx.icmLoose||0)>0.4)icmShift-=0.012;
@@ -2240,7 +2256,7 @@ function pfReRaiseDecision(ctx){
     if(ownBetBB>=2)jamThr-=0.025; /* 已開池被推，價格較好 */
     if(ctx.callers>=1)jamThr+=0.03*Math.min(2,ctx.callers);
     if(pos==="BB")jamThr-=0.012; /* 大盲已投入、關門行動 */
-    jamThr=clamp(jamThr,0.62,0.90);
+    jamThr=clamp(jamThr+rThr*0.7,0.62,0.90);
     var qj=q+(pair?(hi<=8?0.04:hi<=10?0.02:0):0)
       +(suited&&hi===14?0.015:0);
     if(q>=0.925||Math.random()<mix(qj-jamThr)){
@@ -2267,7 +2283,7 @@ function pfReRaiseDecision(ctx){
   if(ownBetBB>0.5)baseThr+=clamp((curBB/Math.max(1,ownBetBB)-3)*0.01,-0.01,0.025);
   if(eff<=25)baseThr-=0.02;
   else if(eff>=80)baseThr+=0.01;
-  baseThr+=styleThr+icmShift+spShift;
+  baseThr+=styleThr+icmShift+spShift+rThr;
   /* 跟注站／小白主動加注的範圍本來就強，面對再加注防守放寬，
      不會開池後被 3-bet 就全棄（風格本色是跟、不是棄） */
   if(ctx.wasAggressor&&agg<0.4)baseThr-=0.05;
@@ -2276,7 +2292,7 @@ function pfReRaiseDecision(ctx){
   var bluffCand=blocker||(spec>=0.8&&q>=0.42&&q<=0.72);
   var bluffProb=bluffCand?bluff*(0.35+agg*0.75)
     *(spot==="cold"?0.35:spot==="squeeze"?0.25:spot==="vs4bet"?0.55:0.85)
-    *(eff>=25?1:0.6):0;
+    *(eff>=25?1:0.6)*rBluff:0;
   var premium=q>=0.925;
   /* 短籌碼面對再加注：全下／棄牌為主，強牌偶爾平跟埋伏 */
   if(eff<=26){
@@ -2296,7 +2312,7 @@ function pfReRaiseDecision(ctx){
      詐唬，其餘繼續範圍平跟（有位置）或棄牌，不拿 JJ/TT 亂推 */
   if(spot==="vs4bet")raiseP=mix(q-0.90)*(0.55+agg*0.45);
   if(ctx.canRaise&&Math.random()<clamp(raiseP+bluffProb,0,0.97)){
-    var sizeBB=curBB*2.25*(0.92+agg*0.12);
+    var sizeBB=curBB*2.25*(0.92+agg*0.12)*rSize;
     if(spot==="vs4bet"||sizeBB>=eff*0.5)return jam();
     var rr=raiseToBB(sizeBB);
     if(rr)return rr;
@@ -2853,7 +2869,8 @@ var humJAdj=0,humZAdj=0,humCallAdj=0,humBluffAdd=0,readCallAdj=0,humSizeMul=1;
      行動，不看底牌也不用隱藏性格；樣本不足時不調整。對手太兇就多防守
      少詐唬，太被動／愛跟注就少詐唬、價值下大、面對其加注多尊重，
      入池太鬆價值範圍放寬，太緊就多偷盲。調整依自己強弱縮放。 */
-  var memRead=null,memAgg=null;
+  var memRead=null,memAgg=null,memProfiles=null;
+  var realRead={thrShift:0,bluffMul:1,raiseMul:1,sizeMul:1,stealTail:0};
   /* 記憶／情緒以牌桌為範圍：scope 由呼叫端給（遊戲桌 scope:tableId、
      直播 live:場次:桌序）。換桌／換場／離桌重進 scope 不同就整組重置，
      不把上一桌的讀牌與上頭情緒帶到下一桌，也避免不同桌 handNumber
@@ -2871,11 +2888,14 @@ var humJAdj=0,humZAdj=0,humCallAdj=0,humBluffAdd=0,readCallAdj=0,humSizeMul=1;
       if(mem.hand!==null&&t.handNumber!==mem.hand){
         Object.keys(mem.reads).forEach(function(k){
           var r=mem.reads[k];
-          ["hands","preAct","preRaise","preCall","agg","call","fold","acts"]
-            .forEach(function(f){r[f]*=0.92});
+          ["hands","preAct","preRaise","preCall","agg","call","fold","acts",
+           "facedAgg","foldAgg","callAgg","raiseAgg","riverAgg","riverActs",
+           "checkRaise","aggSizeBB","aggSizeN"]
+            .forEach(function(f){r[f]=(r[f]||0)*0.92});
         });
       }
       mem.hand=t.handNumber;mem.street="preflop";
+      mem.pendingAgg=null;mem.checked={};
       /* log 範圍：遊戲桌每手重置 log（標記在開頭），直播桌 actionLog
          跨手累積。只從本手開始標記之後增量統計，舊手行動不重算，
          否則讀牌被歷史灌爆、街道也判錯。無標記的長 log 直接跳過歷史。 */
@@ -2894,7 +2914,9 @@ var humJAdj=0,humZAdj=0,humCallAdj=0,humBluffAdd=0,readCallAdj=0,humSizeMul=1;
       t.players.forEach(function(pl){
         if(!pl.eliminated&&pl.name){
           var r=mem.reads[pl.name]||(mem.reads[pl.name]={hands:0,preAct:0,
-            preRaise:0,preCall:0,agg:0,call:0,fold:0,acts:0});
+            preRaise:0,preCall:0,agg:0,call:0,fold:0,acts:0,
+            facedAgg:0,foldAgg:0,callAgg:0,raiseAgg:0,riverAgg:0,
+            riverActs:0,checkRaise:0,aggSizeBB:0,aggSizeN:0});
           r.hands+=1;
         }
       });
@@ -2905,22 +2927,47 @@ var humJAdj=0,humZAdj=0,humCallAdj=0,humBluffAdd=0,readCallAdj=0,humSizeMul=1;
     for(var li=mem.seen;li<logArr.length;li++){
       var line=String(logArr[li]);
       var hm=line.match(/^(?:🎴\s*)?(翻牌圈|轉牌圈|河牌圈|翻牌|轉牌|河牌)：/);
-      if(hm){mem.street=/翻牌/.test(hm[1])?"flop":/轉牌/.test(hm[1])?"turn":"river";continue}
+      if(hm){mem.street=/翻牌/.test(hm[1])?"flop":/轉牌/.test(hm[1])?"turn":"river";
+        mem.pendingAgg=null;mem.checked={};continue}
       for(var ni=0;ni<names.length;ni++){
         if(line.indexOf(names[ni]+" ")===0
           ||line.indexOf(names[ni]+"（")===0){
           var rest=line.slice(names[ni].length)
             .replace(/^（[^）]*）/,"").replace(/^\s+/,"");
           var rr=mem.reads[names[ni]]||(mem.reads[names[ni]]={hands:0,preAct:0,
-            preRaise:0,preCall:0,agg:0,call:0,fold:0,acts:0});
+            preRaise:0,preCall:0,agg:0,call:0,fold:0,acts:0,
+            facedAgg:0,foldAgg:0,callAgg:0,raiseAgg:0,riverAgg:0,
+            riverActs:0,checkRaise:0,aggSizeBB:0,aggSizeN:0});
           var isAgg=/^(下注|加注到)/.test(rest)
             ||(/^(All-in|ALL-IN)/.test(rest)&&!/跟注/.test(rest));
           var isCall=/^跟注/.test(rest)||/跟注到/.test(rest),
-            isFold=/^棄牌/.test(rest);
-          if(isAgg||isCall||isFold||/^過牌/.test(rest))rr.acts+=1;
+            isFold=/^棄牌/.test(rest),isCheck=/^過牌/.test(rest);
+          ["facedAgg","foldAgg","callAgg","raiseAgg","riverAgg","riverActs",
+           "checkRaise","aggSizeBB","aggSizeN"].forEach(function(f){
+            if(rr[f]==null)rr[f]=0});
+          if(isAgg||isCall||isFold||isCheck)rr.acts+=1;
           if(isAgg)rr.agg+=1;if(isCall)rr.call+=1;if(isFold)rr.fold+=1;
           if(mem.street==="preflop"&&(isAgg||isCall||isFold)){
             rr.preAct+=1;if(isAgg)rr.preRaise+=1;if(isCall)rr.preCall+=1;
+          }
+          /* 面對進攻的反應（偷盲／詐唬對象判斷的核心）：只看公開行動 */
+          if(mem.pendingAgg&&mem.pendingAgg!==names[ni]
+            &&(isAgg||isCall||isFold)){
+            rr.facedAgg+=1;
+            if(isFold)rr.foldAgg+=1;
+            else if(isCall)rr.callAgg+=1;
+            else rr.raiseAgg+=1;
+          }
+          if(mem.street==="river"&&(isAgg||isCall||isCheck)){
+            rr.riverActs+=1;if(isAgg)rr.riverAgg+=1;
+          }
+          if(isCheck){if(!mem.checked)mem.checked={};mem.checked[names[ni]]=1}
+          if(isAgg){
+            if(mem.checked&&mem.checked[names[ni]])rr.checkRaise+=1;
+            var amtM=rest.match(/(?:下注|加注到|All-in|ALL-IN)\s*([\d,]+)/);
+            if(amtM){rr.aggSizeBB+=Number(amtM[1].replace(/,/g,""))
+              /Math.max(1,t.bigBlind);rr.aggSizeN+=1}
+            mem.pendingAgg=names[ni];
           }
           break;
         }
@@ -2934,6 +2981,25 @@ var humJAdj=0,humZAdj=0,humCallAdj=0,humBluffAdd=0,readCallAdj=0,humSizeMul=1;
     window.__lastAiMemory=memRead?{scope:aiScopeKey,name:memAgg.name,acts:Math.round(memRead.acts),
       aggFreq:memRead.acts>0?memRead.agg/memRead.acts:null,
       vpip:memRead.preAct>0?(memRead.preRaise+memRead.preCall)/memRead.preAct:null}:null;
+    /* 對手畫像：進攻者／身後未行動者／下注對象，只用公開行動統計 */
+    var memProfile=function(r){
+      if(!r||r.acts<6)return null;
+      return{acts:r.acts,
+        vpip:r.preAct>=5?(r.preRaise+r.preCall)/r.preAct:null,
+        aggF:r.acts>0?r.agg/r.acts:0,callF:r.acts>0?r.call/r.acts:0,
+        foldAgg:r.facedAgg>=4?r.foldAgg/r.facedAgg:null,
+        callAgg:r.facedAgg>=4?r.callAgg/r.facedAgg:null,
+        riverAggF:r.riverActs>=4?r.riverAgg/r.riverActs:null,
+        checkRaise:r.checkRaise||0,
+        aggSizeBB:r.aggSizeN>=3?r.aggSizeBB/r.aggSizeN:null};
+    };
+    var behindProfiles=t.players.filter(function(pl){
+        return pl.id!==e&&!pl.folded&&!pl.eliminated&&!pl.hasActed&&pl.name})
+      .map(function(pl){return memProfile(mem.reads[pl.name])})
+      .filter(Boolean);
+    var targetPl=(!g&&s===0&&cashLive.length)?cashLive[0]:null;
+    memProfiles={agg:memProfile(memRead),behind:behindProfiles,
+      target:targetPl?memProfile(mem.reads[targetPl.name]):null};
   }catch(memErr){}
   if(memRead&&memRead.acts>=8){
     var memAggF=memRead.agg/memRead.acts;
@@ -2985,6 +3051,83 @@ var humJAdj=0,humZAdj=0,humCallAdj=0,humBluffAdd=0,readCallAdj=0,humSizeMul=1;
     humZAdj-=0.1*moodConf*(n.isPro?0.4:1);
     humBluffAdd+=0.012*moodConf;
   }
+  /* 擬真讀牌彙總：把對手記憶＋情緒翻成有上限的調整，傳給翻前範圍層
+     （pfRange／pfReRaise／hu）與翻牌後下注對象判斷。依 readK 縮放：
+     PRO／石頭／老狐狸完整調整、浪子中等、牆壁／小白幾乎不學，
+     保留可剝削的風格差異，不把 AI 全面變強。 */
+  {
+    var rk=readK,mp=memProfiles||{};
+    var clampR=function(x,a,b){return Math.max(a,Math.min(b,x))};
+    if(mp.agg){
+      var ap=mp.agg;
+      if(ap.vpip!=null&&ap.vpip<0.18){
+        /* 緊型進攻者範圍強：繼續收緊，但阻擋牌詐唬再加注變多 */
+        realRead.thrShift+=0.028*rk;realRead.bluffMul*=1+0.55*rk;
+      }else if(ap.vpip!=null&&ap.vpip>0.45){
+        /* 鬆型進攻者：價值放寬、詐唬減少（他會跟） */
+        realRead.thrShift-=0.022*rk;realRead.bluffMul*=1-0.35*rk;
+        realRead.raiseMul*=1+0.12*rk;
+      }
+      if(ap.aggF>0.42){ /* 太兇：多防守、少詐唬反擊 */
+        realRead.thrShift-=0.012*rk;realRead.bluffMul*=1-0.2*rk;
+      }else if(ap.aggF<0.16&&ap.callF>0.3){
+        /* 被動跟注站突然進攻：多半有牌，收緊並少詐唬、價值下大 */
+        realRead.thrShift+=0.03*rk;realRead.bluffMul*=1-0.45*rk;
+        realRead.sizeMul*=1+0.1*rk;
+        if(!g&&s>0){readCallAdj+=0.02*rk;humZAdj+=0.25*rk}
+      }
+      if(ap.foldAgg!=null&&ap.foldAgg>0.62)
+        realRead.bluffMul*=1+0.5*rk; /* 他面對進攻常棄：多詐唬他 */
+      else if(ap.foldAgg!=null&&ap.foldAgg<0.35){
+        realRead.bluffMul*=1-0.4*rk;realRead.sizeMul*=1+0.08*rk;
+      }
+      if(!g&&s>0&&ap.riverAggF!=null&&t.street==="river"
+        &&ap.riverAggF>0.45)readCallAdj-=0.02*rk; /* 河牌常開火：多抓詐唬 */
+      if(!g&&s>0&&ap.checkRaise>=2)readCallAdj+=0.012*rk;
+    }
+    if(mp.behind&&mp.behind.length&&g&&!pfFacing){
+      var bFold=mp.behind.filter(function(x){return x.foldAgg!=null});
+      if(bFold.length){
+        var avgFold=bFold.reduce(function(sum,x){return sum+x.foldAgg},0)
+          /bFold.length;
+        if(avgFold>0.62){ /* 身後愛棄：偷盲範圍放寬＋垃圾牌尾巴 */
+          realRead.thrShift-=0.03*rk;
+          realRead.stealTail=0.10*rk;
+          realRead.bluffMul*=1+0.4*rk;
+        }else if(avgFold<0.35){ /* 身後黏：少偷、價值下大 */
+          realRead.thrShift+=0.025*rk;
+          realRead.bluffMul*=1-0.4*rk;realRead.sizeMul*=1+0.08*rk;
+        }
+      }
+    }
+    if(mp.target&&!g&&s===0){
+      var tp=mp.target;
+      if(tp.foldAgg!=null&&tp.foldAgg>0.6){
+        /* 對象面對進攻常棄：多開火詐唬、尺寸略小 */
+        humBluffAdd+=0.025*rk;humJAdj-=0.08*rk;humSizeMul*=1-0.06*rk;
+        realRead.bluffMul*=1+0.5*rk;
+      }else if((tp.callAgg!=null&&tp.callAgg>0.55)
+        ||(tp.aggF<0.16&&tp.callF>0.3)){
+        /* 對象愛跟：少詐唬、價值下大 */
+        humBluffAdd-=0.04*rk;humJAdj+=0.16*rk;humSizeMul*=1+0.1*rk;
+        realRead.bluffMul*=1-0.45*rk;
+      }
+    }
+    if(moodTilt>0.03&&n.key!=="rock"){
+      realRead.thrShift-=0.02*moodTilt*(n.isPro?0.35:1);
+      realRead.bluffMul*=1+0.3*moodTilt;
+    }
+    if(moodConf>0.03)realRead.thrShift-=0.008*moodConf;
+    realRead.thrShift=clampR(realRead.thrShift,-0.04,0.04);
+    realRead.bluffMul=clampR(realRead.bluffMul,0.4,1.8);
+    realRead.raiseMul=clampR(realRead.raiseMul,0.8,1.25);
+    realRead.sizeMul=clampR(realRead.sizeMul,0.9,1.2);
+    window.__lastRealRead={thrShift:realRead.thrShift,
+      bluffMul:realRead.bluffMul,raiseMul:realRead.raiseMul,
+      sizeMul:realRead.sizeMul,stealTail:realRead.stealTail,
+      agg:mp.agg||null,target:mp.target||null,
+      behind:mp.behind?mp.behind.length:0,key:n.key};
+  }
   /* 尺寸習慣：每位玩家有固定偏好（名字雜湊決定，跨手一致），
      有人愛小注、有人愛大注；PRO 習慣穩定，魚隨意。 */
   {
@@ -2993,24 +3136,67 @@ var humJAdj=0,humZAdj=0,humCallAdj=0,humBluffAdd=0,readCallAdj=0,humSizeMul=1;
     var habit=0.86+(nameHash%29)/100; /* 0.86–1.14 */
     humSizeMul*=n.isPro?1+(habit-1)*0.6:habit;
   }
-  /* 範圍思考＋牌面紋理（翻牌後）：濕潤面價值下大、空氣少詐唬、聽牌半詐唬；
-     乾燥面小注多詐唬。中等牌／空氣下注尺寸縮小，強牌放大。 */
+  /* 範圍思考＋牌面紋理（翻牌後）：分清乾燥高牌面、低連張面、單花面、
+     成對面與順子完成面。低連張／單花面是跟注者範圍優勢面，空氣少詐唬；
+     乾燥高牌面是進攻者優勢面，小注多詐唬。強價值面對下注要再加注收費
+     （不再葫蘆只跟注），脆弱成牌（順子在同花面）面對加注控池不亂梭，
+     一對在危險面不反加。調整依 readK 縮放，牆壁／小白幾乎不學。 */
   if(!g&&t.board&&t.board.length>=3){
     var suitCnt=[0,0,0,0];
     t.board.forEach(function(cd){suitCnt[cd.suit]++});
     var maxSuit=Math.max.apply(null,suitCnt);
     var boardRanks=t.board.map(function(cd){return cd.rank});
-    var uniqR=boardRanks.filter(function(r,idx){return boardRanks.indexOf(r)===idx});
-    var wet=(maxSuit>=2?0.45:0)+(uniqR.length>=3
-      &&Math.max.apply(null,uniqR)-Math.min.apply(null,uniqR)<=4?0.4:0);
+    var uniqR=boardRanks.filter(function(r,idx){return boardRanks.indexOf(r)===idx})
+      .sort(function(x,y){return y-x});
+    var boardTop=uniqR[0],boardLow=uniqR[uniqR.length-1];
+    var pairedBoard=uniqR.length<boardRanks.length;
+    var windowsT=[[14,5,4,3,2]];
+    for(var wh=6;wh<=14;wh++)windowsT.push([wh,wh-1,wh-2,wh-3,wh-4]);
+    var straightHits=0;
+    windowsT.forEach(function(w){
+      var hit=w.filter(function(r){return uniqR.indexOf(r)>=0}).length;
+      if(hit>straightHits)straightHits=hit;
+    });
+    var lowConnected=boardTop<=10&&(boardTop-boardLow)<=5&&straightHits>=3;
+    var monotone=maxSuit>=3,fourFlush=maxSuit>=4;
+    var dryHigh=boardTop>=12&&(boardTop-boardLow)>=6&&maxSuit<=2&&!pairedBoard;
+    var wetBoard=monotone||lowConnected||straightHits>=4;
+    var txInfo=null;
+    try{txInfo=postflopDrawInfo(t,a)}catch(txErr){}
+    var txCat=txInfo?txInfo.cat:0,txDraw=txInfo?txInfo.draw:false;
+    var txBoardCat=0;
+    try{txBoardCat=Un(t.board).score[0]}catch(txErr2){}
+    var nutBlocker=a.hole.some(function(cd){
+      return cd.rank===14&&suitCnt[cd.suit]>=3});
+    var strongValue=(txCat>=5&&txCat>txBoardCat)
+      ||(txCat===4&&!monotone&&!pairedBoard)
+      ||(txCat===3&&txCat>txBoardCat&&!monotone);
+    var vulnerableMade=txCat>=2&&txCat<=4
+      &&(monotone||straightHits>=4||(pairedBoard&&txCat<=2));
     var rangeStrong=T>1.9,rangeMed=T>=0.85&&T<=1.75;
-    var rangeDraw=S>=0.16&&S<=0.45&&t.street!=="river";
-    if(wet>=0.7){
-      if(rangeStrong)humSizeMul*=1+0.12*readK;
-      if(!rangeDraw&&T<0.85)humBluffAdd-=0.025*readK;
-      if(rangeDraw)humBluffAdd+=0.025*readK;
-    }else if(wet<=0.1){
-      humBluffAdd+=0.02*readK;humSizeMul*=1-0.1*readK;
+    if(txCat===0&&!txDraw){
+      if(wetBoard&&!nutBlocker){
+        humBluffAdd-=0.035*readK;humJAdj+=0.18*readK;
+      }else if(dryHigh){
+        humBluffAdd+=0.02*readK;humJAdj-=0.06*readK;humSizeMul*=1-0.08*readK;
+      }
+      if(nutBlocker&&t.street==="river"){
+        humBluffAdd+=0.03*readK;humJAdj-=0.1*readK;
+      }
+      if(o>=3){humBluffAdd-=0.03*readK;humJAdj+=0.1*readK}
+    }
+    if(txDraw&&t.street!=="river"){
+      if(wetBoard)humBluffAdd+=0.02*readK;
+      if(nutBlocker)humBluffAdd+=0.015*readK;
+    }
+    if(strongValue){
+      if(s>0)humZAdj-=0.6*readK; /* 強價值面對下注再加注，不只跟注 */
+      if(wetBoard)humSizeMul*=1+0.1*readK;
+    }else if(vulnerableMade&&s>0){
+      humZAdj+=0.35*readK;humSizeMul*=1-0.4*readK; /* 脆弱成牌控池 */
+      readCallAdj-=0.01*readK; /* 但仍跟注，不棄強牌 */
+    }else if(txCat===1&&s>0&&(monotone||straightHits>=4)){
+      humZAdj+=0.3*readK;readCallAdj+=0.015*readK;
     }
     if(s===0){
       if(rangeStrong)humSizeMul*=1.12;
@@ -3018,6 +3204,11 @@ var humJAdj=0,humZAdj=0,humCallAdj=0,humBluffAdd=0,readCallAdj=0,humSizeMul=1;
       else if(T<0.85)humSizeMul*=0.62;
       humJAdj+=0.1*readK; /* 對手範圍比隨機牌強，空氣少亂打 */
     }
+    window.__lastTextureRead={cat:txCat,boardCat:txBoardCat,draw:txDraw,
+      lowConnected:lowConnected,monotone:monotone,fourFlush:fourFlush,
+      dryHigh:dryHigh,paired:pairedBoard,straightHits:straightHits,
+      nutBlocker:nutBlocker,strongValue:strongValue,
+      vulnerable:vulnerableMade,key:n.key,street:t.street};
   }
   /* 桌況意識：短桌放寬；身後有短碼（8–18BB）開池投機牌收緊、尺寸縮小，
      強牌反而小開誘發全下；多人跟注池少詐唬、價值隔離加注。 */
@@ -3561,7 +3752,7 @@ if(g&&Sc(t).length>=3&&s>0&&!proWeakAxGuard
     ownBB:A,effBB:effBBNow,effJamTo:effJamTo,alive:Sc(t).length,
     mode:t.mode,ante:(t.bbAnteAmount||0)>0,
     icmPressure:icmPressure,icmRelStack:icmRelStack,icmLoose:icmLoose,
-    spLoose:spLoose,spTight:spTight});
+    spLoose:spLoose,spTight:spTight,real:realRead});
   if(pfReAct)return pfReAct;
 }
   /* 勝率／底池賠率硬門檻（正常以上：PRO／石頭／老狐狸／浪子，含特殊龜頭／乳頭；
@@ -3580,6 +3771,9 @@ if(g&&Sc(t).length>=3&&s>0&&!proWeakAxGuard
       ||(g&&mwAgg>=3&&hgNeed>=0.14)
       ||(!g&&o>=2&&hgNeed>=0.18&&hgRatio>=0.35); /* 多人池：有人跟注後賠率看似變好，對兩家範圍勝率更低 */
     if(g&&Sc(t).length===2&&t.currentBet<t.bigBlind*7&&hgStackFrac<0.38)hgBig=false;
+    /* 未面對加注的開池／跛入點不是面對大注：底池只有盲注＋底注時
+       ratio 會假性偏高，硬門檻會把後位偷盲範圍在進 pfRange 前就砍掉 */
+    if(g&&t.currentBet<=t.bigBlind*1.05)hgBig=false;
     if(hgBig){
       var hgEq,hgDisc;
       if(g){
@@ -3673,7 +3867,7 @@ if(g&&Sc(t).length===2){
     bet:a.bet,total:c,canRaise:p,hasActed:a.hasActed,
     ante:(t.bbAnteAmount||0)>0,oppAllIn:!!(huOpp&&huOpp.allIn),
     minRaise:t.minRaise,bubble:spBubble,icmK:icmK,
-    coverLoose:(sp==="pko"&&spCover)?0.03:0});
+    coverLoose:(sp==="pko"&&spCover)?0.03:0,real:realRead});
   if(huAct)return huAct;
 }
   /* 慢打／過牌加注策略（依性格、位置、牌面紋理）：
@@ -3890,8 +4084,17 @@ if(g&&Sc(t).length===2){
           cmP=Math.max(0.05,Math.min(0.2,
             0.10+(cmSlow-0.2)*0.25-n.aggression*0.04));
         else if(!cmInfo.draw)
+          /* 轉牌空氣第二槍去飽和：真人多半過牌放棄或控池，
+             浪子保留較多開火，牆壁／小白本來就被動 */
           cmP=n.key==="wall"||n.key==="fish"?0.02
-            :n.key==="maniac"?0.04:0.08;
+            :n.key==="maniac"?0.16:n.key==="rock"?0.42
+            :n.key==="fox"?0.34:n.isPro?0.28:0.30;
+        else if(cmInfo.draw&&cmInfo.cat===0)
+          /* 轉牌聽牌第二槍也混過牌（免費看河牌／控池），
+             對象愛棄時下方 realRead 會把 cmP 壓低、愛跟時拉高 */
+          cmP=n.key==="wall"||n.key==="fish"?0.02
+            :n.key==="maniac"?0.08:n.key==="rock"?0.30
+            :n.key==="fox"?0.22:n.isPro?0.18:0.20;
       }else if(t.street==="river"){
         if(cmInfo.cat>=3)cmP=0.03+cmSlow*0.10;
         else if(cmInfo.cat===2)cmP=0.05+cmSlow*0.12;
@@ -3899,9 +4102,23 @@ if(g&&Sc(t).length===2){
           cmP=Math.max(0.08,Math.min(0.30,
             0.16+(cmSlow-0.2)*0.25-n.aggression*0.05));
       }
+      /* 紋理＋對象記憶進過牌混合：低連張／單花面空氣多過牌；
+         對象愛棄就少過牌（多詐唬），愛跟就多過牌放棄詐唬、
+         價值牌反而少過牌收費 */
+      try{
+        var cmTx=window.__lastTextureRead;
+        if(cmTx&&cmInfo.cat===0&&!cmInfo.draw
+          &&(cmTx.lowConnected||cmTx.monotone||cmTx.straightHits>=4))
+          cmP+=0.22*(typeof readK==="number"?readK:0.6);
+        if(typeof realRead==="object"&&realRead){
+          if(cmInfo.cat===0||cmInfo.draw)
+            cmP*=Math.max(0.45,Math.min(1.8,1.6-realRead.bluffMul));
+          else if(cmInfo.cat>=2&&realRead.bluffMul<0.8)cmP*=0.6;
+        }
+      }catch(cmTxErr){}
       if(o>=3)cmP*=0.45;
       else if(o===2)cmP*=0.75;
-      if(cmP>0&&l()<cmP)return{type:"check"};
+      if(cmP>0&&l()<Math.min(0.9,cmP))return{type:"check"};
     }catch(cmErr){}
   }
 /* 多人桌翻牌前首次行動走範圍層 pfRangeDecision（位置門檻＋性格參數映射）；
@@ -3918,7 +4135,7 @@ if(g&&!a.hasActed&&Sc(t).length>=3&&t.currentBet<=t.bigBlind*4.5
     ownBB:A,effBB:effBBNow,effJamTo:effJamTo,alive:Sc(t).length,
     mode:t.mode,ante:(t.bbAnteAmount||0)>0,
     icmPressure:icmPressure,icmRelStack:icmRelStack,icmLoose:icmLoose,
-    spLoose:spLoose,spTight:spTight});
+    spLoose:spLoose,spTight:spTight,real:realRead});
   if(pfAct)return pfAct;
 }
 if(!m){let j=1.55-n.aggression*0.45-h*0.15-spLoose*2.2+spTight*2.5;if(B)j-=0.35;if(g){j=2.1-n.aggression*0.5;if(pfFirst&&pfLimpers>=1)j-=0.35;if(pfFirst&&(pfBubble||pfFT)&&pfBig)j-=0.25;if(pfFirst&&(pfBubble||pfFT)&&pfMedium)j+=0.2}j+=icmJAdj+posJAdj+cashJAdj+proJAdj+humJAdj+oppJAdj;let yt=trapCheck,Se=!g&&o<=3&&T<1.1&&l()<n.bluff*(0.5+h*0.8)+icmBluffAdd+posBluffAdd+cashBluffAdd+proBluffAdd+humBluffAdd+oppBluffAdd;if(p&&!yt&&(T>j||Se)){let ce=g?t.bigBlind*(2.55+n.aggression*0.55)*(0.8+0.2*(n.betSize||1)):i*Math.max(0.3,Math.min(1.3,(0.34+n.aggression*0.42+(l()+l()-1)*0.22)*(l()<0.22+n.aggression*0.25?1.45:l()<0.3?0.62:1)))*(n.betSize||1);return y((cashJam||proJam)?effJamTo:ce*icmSizeMul*cashSizeMul*proSizeMul*humSizeMul*oppSizeMul)}return{type:"check"}}let M=s/(i+s),O=s/Math.max(1,i-s),E=s>=a.stack,z=2.35-n.aggression*0.55-spLoose*2.4+spTight*3;if(g){if(z=2.9-n.aggression*0.7-h*0.25-((n.threeBet||0.5)-0.5)*0.35,d>=16)z=0;
@@ -18425,10 +18642,11 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     }
     return "夜市選手" + Date.now() % 1000;
   }
-  function specNewPlayer(bb, ev, avgStack) {
+  function specNewPlayer(bb, ev, avgStack, usedNames) {
     var avg = avgStack > 0 ? avgStack : bb * 34;
     var unit = avg >= 100000 ? 1000 : avg >= 10000 ? 100 : 50;
-    var pl = { name: specFreshName(null),
+    /* 補位者不得與同桌現有選手同名（usedNames 由呼叫端傳入） */
+    var pl = { name: specFreshName(usedNames || null),
       stack: Math.max(unit, Math.round(avg * specStackWeight() / unit) * unit),
       cards: [], folded: false, allin: false,
       bet: 0, committed: 0, acted: false, last: "", aggro: liveRand(0.25, 0.9), loose: liveRand(0.2, 0.85),
@@ -18506,14 +18724,14 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
       if (usedNames && usedNames[n.name]) continue;
       if (specNameEliminated(n.name)) continue;
       if (specSession && specSession.avoid && specSession.avoid[n.name]) continue;
-      var pl = specNewPlayer(bb, spec ? spec.ev : null, avgStack);
+      var pl = specNewPlayer(bb, spec ? spec.ev : null, avgStack, usedNames);
       pl.name = n.name;
       pl.notable = n;
       pl.aggro = n.aggro;
       pl.loose = n.loose;
       return specAssignPersona(pl, spec ? spec.ev : null);
     }
-    return specNewPlayer(bb, spec ? spec.ev : null, avgStack);
+    return specNewPlayer(bb, spec ? spec.ev : null, avgStack, usedNames);
   }
   function specUniqueNames(players) {
     var seen = {};
@@ -18524,7 +18742,16 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
       if (seen[pl.name] && seen[pl.name] !== pl) {
         var guard = 0;
         while ((seen[pl.name] || specNameEliminated(pl.name)) && guard++ < 30) pl.name = specFreshName(seen);
-        if (pl.notable && pl.notable.name !== pl.name) pl.notable = null;
+        if (seen[pl.name] && seen[pl.name] !== pl) {
+          /* 保底：名字池耗盡仍保證同桌唯一 */
+          var suffix = 2;
+          while (seen[pl.name + suffix] || specNameEliminated(pl.name + suffix)) suffix++;
+          pl.name = pl.name + suffix;
+        }
+        if (pl.notable && pl.notable.name !== pl.name) {
+          pl.notable = null;
+          try { specAssignPersona(pl, spec ? spec.ev : null); } catch (e) {}
+        }
       }
       seen[pl.name] = pl;
     });
@@ -20023,7 +20250,7 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
       [["host", "{street}開出來，底池來到 {pot}。"],
        ["pundit", "這張牌一開，有人勝率起飛，有人直接墜機，等等看誰先忍不住。"]],
       [["host", "牌面變了，老炮，領先的是誰？"],
-       ["pundit", "領先者目前很穩，但撲克最愛打臉，河牌還沒來都別笑。"]],
+       ["pundit", "領先歸領先，撲克最愛打臉，河牌還沒來都別笑。"]],
       [["host", "這條街下注會很關鍵。"],
        ["pundit", "對，現在下注等於表態，過牌等於心虛，選手每個動作都在洩密。"]],
       [["host", "底池 {pot}，氣氛開始緊張了。"],
@@ -20537,6 +20764,17 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
   function punditLine(kind, vars) {
     var pool = (PUNDIT[kind] || ["這手有意思，繼續看下去"]).filter(
       function (line) {
+        /* 領先判斷查證：呼叫端傳入 leaderVerified／wasLeaderVerified，
+           未查證為領先者就不講「領先／逆轉／領先優勢」台詞，
+           避免勝率明明落後卻播報領先（或反之） */
+        if (vars && vars.leaderVerified === false &&
+            vars.wasLeaderVerified !== true && /領先/.test(line)) return false;
+        if (vars && vars.wasLeaderVerified === false &&
+            /剛剛還領先|剛才還領先|領先優勢|領先權|從獵人變獵物/.test(line))
+          return false;
+        if (vars && /逆轉|全翻過來|剛才還落後/.test(line) &&
+            !(vars.leaderVerified && vars.wasLeaderVerified === false))
+          return false;
         if (/泡沫圈/.test(line) && !specOnBubble()) return false;
         if (spec && spec.street >= 3 &&
             /祈禱河牌|祈禱下一張|河牌還沒來/.test(line)) return false;
@@ -21001,7 +21239,7 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     "{name} 這手起手牌在範圍最頂端，現在只怕對手全棄，不怕對手跟注",
     "注意 {name} 的籌碼，他拿到大牌的時候下注節奏跟平常不一樣",
     "{name} 手裡有貨，這手他的問題不是贏不贏，是能收多少",
-    "講白了，{name} 這牌領先全桌，對手入池就是送價值",
+    "講白了，{name} 這牌在起手範圍最頂端，對手入池就是送價值",
     "{name} 拿到夢幻牌，表情還裝得像在等公車，演技不錯",
     "這手 {name} 的範圍強到可以慢慢打，急著全下反而嚇跑對手",
     "{name} 大牌在手，現在就等哪個倒楣鬼自己撞上來");
@@ -21015,7 +21253,7 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     "{name} 領先 {eq} 趴推了，這手打完他的排名要往前跳");
   PUNDIT.allinBehind.push(
     "{name} 全推但勝率只有 {eq} 趴，這是把命運交給公牌",
-    "落後 {eq} 趴還敢推，{name} 要嘛讀錯範圍、要嘛在拚翻倍時機",
+    "勝率只有 {eq} 趴還敢推，{name} 要嘛讀錯範圍、要嘛在拚翻倍時機",
     "{name} 勝率 {eq} 趴梭哈，勇氣滿分，數學先保留意見",
     "這推注偏賭，{name} {eq} 趴勝率，河牌要加班救他了",
     "{name} 處於下風還全下，短碼拚命可以理解，深碼這樣打就太急了",
@@ -22433,7 +22671,7 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
         var avgNow = specAvgStack(spec.ev, spec.remain);
         var fresh = Math.random() < 0.2
           ? specMakeNotable(bl.bb, usedNames, avgNow)
-          : specNewPlayer(bl.bb, spec.ev, avgNow);
+          : specNewPlayer(bl.bb, spec.ev, avgNow, usedNames);
         specSay("🪑 " + pl.name + " 淘汰離桌，併桌補位 " + fresh.name +
           " 帶著 " + fresh.stack.toLocaleString() + " 籌碼入座。", "is-sys");
         /* 離桌者視為本場淘汰，之後不再出現；人數只扣一次 */
@@ -22814,7 +23052,14 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     var str = specStrength(pl) + (pl.loose - 0.5) * 0.10;
     var pos = specPosName(idx);
     var actKind = "", actBluff = false;
-    var eq0 = specEquity()[idx];
+    var eqAll0 = specEquity();
+    var eq0 = eqAll0[idx];
+    var maxOtherEq0 = -1;
+    Object.keys(eqAll0).forEach(function (k) {
+      if (Number(k) !== idx && eqAll0[k] > maxOtherEq0)
+        maxOtherEq0 = eqAll0[k];
+    });
+    var isLeader0 = eq0 != null && eq0 >= maxOtherEq0;
     var active0 = spec.players.filter(function (o) { return !o.folded; }).length;
     function doFold() { actKind = "fold";
       pl.folded = true; pl.acted = true; pl.raiseOpen = false; pl.last = "棄牌";
@@ -22835,7 +23080,9 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
       } else window.__liveCommentaryStats.foldSkipped++;
       if (str > 0.8) {
         specFact("foldKey", { name: pl.name, hole: specHoleClause(pl) });
-        specJudge(punditLine("foldPremium", { name: pl.name }), false, true);
+        specJudge(punditLine("foldPremium",
+          { name: pl.name, leaderVerified: isLeader0,
+            wasLeaderVerified: isLeader0 }), false, true);
       }
     }
     function doCheck() { actKind = "check";
@@ -23145,6 +23392,7 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
       var onBubbleV = spec.remain > 9 && spec.remain > paidV &&
         spec.remain <= paidV * 1.15;
       verdictPool = verdictPool.filter(function (line0) {
+        if (!isLeader0 && /領先/.test(line0)) return false;
         if (/剛輸大池/.test(line0) && !specJustLostBig(pl.name)) return false;
         if (/泡沫圈/.test(line0) && !onBubbleV) return false;
         if (spec.street >= 3 && /河牌要加班|河牌救/.test(line0)) return false;
@@ -23297,9 +23545,14 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     var sameActiveSet = !!(prevMeta && prevMeta.active &&
       prevMeta.active.length === curActive.length &&
       prevMeta.active.every(function (id, ix) { return id === curActive[ix]; }));
+    var leadTied = Object.keys(eq).filter(function (k) {
+      return eq[k] === leadVal; });
     var streetLine = "🎴 " + names[spec.street] + "：" + spec.board.map(specCardText).join(" ") +
       "，底池 " + specPot().toLocaleString() + "，剩 " + specActive().length + " 人在局中" +
-      (leadIdx >= 0 ? "；勝率領先 " + spec.players[leadIdx].name + " " + leadVal + "%" : "") + "。";
+      (leadIdx >= 0 ? (leadTied.length > 1
+        ? "；勝率並列領先 " + leadTied.map(function (k) {
+            return spec.players[Number(k)].name; }).join("、") + " " + leadVal + "%"
+        : "；勝率領先 " + spec.players[leadIdx].name + " " + leadVal + "%") : "") + "。";
     specSay(streetLine, "is-street");
     specActionLog(streetLine);
     /* 主播報公牌與底池（事實），賽評接勝率變化（判斷） */
@@ -23321,9 +23574,15 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
     });
     var suitCount = [0, 0, 0, 0], rankCount = {};
     spec.board.forEach(function (c) { suitCount[c.s]++; rankCount[c.r] = (rankCount[c.r] || 0) + 1; });
+    var prevLeadIdx = -1, prevLeadVal = -1;
+    Object.keys(prevEq).forEach(function (k) {
+      if (prevEq[k] > prevLeadVal) { prevLeadVal = prevEq[k]; prevLeadIdx = Number(k); }
+    });
     if (swingIdx >= 0 && Math.abs(swingVal) >= 22 && sameActiveSet)
       specJudge(punditLine(swingVal > 0 ? "streetSwing" : "streetCrash",
-        { name: spec.players[swingIdx].name, eq: eq[swingIdx] }) +
+        { name: spec.players[swingIdx].name, eq: eq[swingIdx],
+          leaderVerified: swingIdx === leadIdx,
+          wasLeaderVerified: swingIdx === prevLeadIdx }) +
         "（上一條街 " + prevEq[swingIdx] + " 趴，同樣 " +
         curActive.length + " 人在局）。", false, true);
     else if (swingIdx >= 0 && Math.abs(swingVal) >= 22 && prevMeta)
@@ -24305,12 +24564,13 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
           var avgNow = specAvgStack(spec.ev, spec.remain - 1);
           var fresh = Math.random() < 0.18
             ? specMakeNotable(specBlinds().bb, usedNames, avgNow)
-            : specNewPlayer(specBlinds().bb, spec.ev, avgNow);
+            : specNewPlayer(specBlinds().bb, spec.ev, avgNow, usedNames);
           bustSeat.name = fresh.name; bustSeat.stack = fresh.stack;
           bustSeat.persona = fresh.persona;
           bustSeat.notable = fresh.notable || null;
           bustSeat.aggro = fresh.aggro; bustSeat.loose = fresh.loose;
           bustSeat.bankCards = 3; bustSeat.bustCounted = false;
+          specUniqueNames(spec.players);
           if (bustSeat.notable && specSession &&
               !specSession.introduced[bustSeat.name])
             specSession.introduced[bustSeat.name] = true;
