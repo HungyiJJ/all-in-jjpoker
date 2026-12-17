@@ -1616,8 +1616,11 @@ function proRiverBluffCatch(t,e,a,n,pot,callAmt,oppCount){
   var stickyFloor=0;
   if(!n.isPro&&(n.key==="wall"||n.key==="fish")){
     stickyFloor=specialBase==="懶毛"?0.85:n.key==="wall"?0.82:0.68;
-    if(tier==="high"||tier==="bottom"||tier==="boardpair")
-      stickyFloor*=0.55; /* 高牌／底對黏性打折，不再照單全收也不全棄 */
+    /* P0（批次訓練第 1 批）：空氣牌（高牌）面對大注的黏性下限
+       再打折——原本牆壁／小白空氣跟大注近四成，輸錢過快；
+       高牌下限降到約兩成出頭，底對／公牌對保留較多抓詐唬黏性。 */
+    if(tier==="high")stickyFloor*=0.25;
+    else if(tier==="bottom"||tier==="boardpair")stickyFloor*=0.35;
     stickyFloor-=Math.max(0,need-0.30)*1.1+(checkRaise?0.18:0)
       +(t.street==="turn"?0.04:0);
     stickyFloor=Math.max(0.12,stickyFloor);
@@ -1631,9 +1634,11 @@ function proRiverBluffCatch(t,e,a,n,pot,callAmt,oppCount){
   var cap=n.key==="wall"&&!n.isPro?0.88
     :n.key==="fish"&&!n.isPro?0.90
     :n.key==="maniac"&&!n.isPro?0.94:0.97;
-  if(tier==="high")cap=Math.min(cap,0.52+Math.max(0,diff)*1.2);
+  if(tier==="high")cap=Math.min(cap,(n.key==="wall"||n.key==="fish")&&!n.isPro
+    ?0.45+Math.max(0,diff):0.52+Math.max(0,diff)*1.2);
   else if(tier==="bottom")cap=Math.min(cap,0.32+Math.max(0,diff)*1.5);
-  else if(tier==="boardpair")cap=Math.min(cap,0.78+Math.max(0,diff));
+  else if(tier==="boardpair")cap=Math.min(cap,(n.key==="wall"||n.key==="fish")&&!n.isPro
+    ?0.62+Math.max(0,diff)*0.5:0.78+Math.max(0,diff));
   var callProb=Math.max(floor,stickyFloor,Math.min(cap,0.5+diff*6));
   return{callProb:callProb,est:est,need:need,bluffShare:bluffShare,
     quality:q,vBlock:vBlock,bBlock:bBlock,tier:tier,checkRaise:checkRaise};
@@ -2013,6 +2018,10 @@ function pfRangeDecision(ctx){
         -(pos==="BTN"||pos==="CO"?0.02:pos==="SB"?0.01:0);
       var overThr=thr+0.005-(stick-0.48)*0.06-(0.58-tight)*0.10
         -Math.min(3,limpers)*0.006;
+      /* P0：被動性格跟跛入（overlimp）前中位收緊，避免跛入池
+         一路滾成五六人池；後位仍保留便宜看翻牌的魚性。 */
+      if(agg<0.4)overThr+=pos==="UTG+1"||pos==="MP"?0.05
+        :pos==="LJ"||pos==="HJ"?0.035:pos==="CO"?0.02:0.01;
       if(own<=14&&Math.random()<mix(qe-(isoThr-0.05))&&agg>=0.4){
         var isoJam=jam();if(isoJam)return isoJam;
       }
@@ -2043,13 +2052,26 @@ function pfRangeDecision(ctx){
         ||Math.random()<raiseProb+0.35)){
         var jamAct=jam();if(jamAct)return jamAct;
       }
-      /* 被動性格短碼偶爾跛入埋伏／看便宜翻牌，其餘棄牌 */
-      var limpShort=agg<0.4&&Math.random()<mix(qe-(jamThr
-        -(n.key==="wall"?0.14:n.key==="fish"?0.11:0.09)));
+      /* 被動性格短碼偶爾跛入埋伏／看便宜翻牌，其餘棄牌。
+         第2輪（攻擊探針）：12BB BTN 牆壁／小白跛入 39–48% 太寬，
+         泡沫期也沒收斂，可被盲位全下剝削；跛入寬度收窄，
+         ICM 壓力高時再收一點，保留偶爾埋伏。 */
+      var limpShortW=(n.key==="wall"?0.07:n.key==="fish"?0.06:0.05)
+        -(pressure>0.3?0.02:0);
+      var limpShort=agg<0.4&&Math.random()<mix(qe-(jamThr-limpShortW));
       return limpShort?{type:"call"}:{type:"fold"};
     }
     var limpWidth=0.015+Math.max(0,0.55-agg)*0.35
       +Math.max(0,stick-0.55)*0.10+Math.max(0,0.45-tight)*0.10;
+    /* P0（批次訓練第 1 批）：牆壁／小白／懶毛前位跛入收斂。原本
+       UTG 跛入 40–56%、MP 45–60%，幾乎每手變多人池、底池膨脹；
+       被動性格的跛入寬度依位置封頂（前位最緊、後位保留愛看翻牌
+       本色），目標前位跛入約 25–35%，魚性保留但不再照單全收。 */
+    if(agg<0.4){
+      var limpCap=pos==="UTG"?0.055:pos==="UTG+1"?0.065:pos==="MP"?0.075
+        :pos==="LJ"?0.09:pos==="HJ"?0.105:pos==="CO"?0.13:0.16;
+      limpWidth=Math.min(limpWidth,limpCap);
+    }
     var limpThr=thr-limpWidth;
     if(!slowFlat&&Math.random()<mix(qe-thr)*raiseProb){
       /* 開池全下只留給約 15BB 以下；16BB 以上 AA/KK/AK 用
@@ -2107,7 +2129,10 @@ function pfRangeDecision(ctx){
     contThr=0.755-openerH*0.10-posBonus+tightShift*0.9-(stick-0.48)*0.05
       +(curBB-2.2)*0.04+icmShift+spShift+tableShift*0.7;
   }
-  contThr+=Math.min(3,callers)*0.025+rThr;
+  /* P0：冷跟多人池收緊——已有跟注者時範圍要同時贏過多家，
+     每位跟注者門檻加幅加大；被動性格冷跟再額外收一點，
+     減少開池＋多家冷跟造成的底池膨脹。 */
+  contThr+=Math.min(3,callers)*0.042+(agg<0.4&&callers>=1?0.018:0)+rThr;
   var valueThr=0.875-openerH*0.03-(threeBet-0.55)*0.09-(agg-0.65)*0.04
     +tightShift*0.5+(pos==="BB"?0.01:pos==="SB"?-0.01:0)
     +Math.min(2,callers)*0.012+rThr*0.5;
@@ -2277,7 +2302,12 @@ function pfReRaiseDecision(ctx){
   else spot="cold";
   var baseThr;
   if(spot==="vs3bet")baseThr=0.885-ownH*0.13+(oop?0.012:ip?-0.015:0);
-  else if(spot==="vs4bet")baseThr=0.985-ownH*0.13+(oop?0.012:ip?-0.015:0);
+  /* 第2輪（攻擊探針）：面對 4-bet／5-bet 跟注門檻原本太低，
+     牆壁／小白拿 A5s／KQo 面對 17–38BB 再加注近乎全跟，
+     可被價值 4-bet 寬範圍剝削；門檻上修、注額越大越收，
+     頂端牌（AA/KK）繼續率不變，魚性保留在 TT/JJ 平跟。 */
+  else if(spot==="vs4bet")baseThr=1.04-ownH*0.13+(oop?0.012:ip?-0.015:0)
+    +(curBB>=25?0.03:curBB>=15?0.015:0);
   else if(spot==="squeeze")baseThr=0.92-ownH*0.08+(oop?0.01:0);
   else baseThr=(curBB<=7?0.92-ownH*0.10:0.94-ownH*0.08)+(oop?0.01:0);
   if(ownBetBB>0.5)baseThr+=clamp((curBB/Math.max(1,ownBetBB)-3)*0.01,-0.01,0.025);
@@ -2286,12 +2316,17 @@ function pfReRaiseDecision(ctx){
   baseThr+=styleThr+icmShift+spShift+rThr;
   /* 跟注站／小白主動加注的範圍本來就強，面對再加注防守放寬，
      不會開池後被 3-bet 就全棄（風格本色是跟、不是棄） */
-  if(ctx.wasAggressor&&agg<0.4)baseThr-=0.05;
-  var valueThr=baseThr+(spot==="vs4bet"?0.08:spot==="vs3bet"?0.065:0.10);
+  if(ctx.wasAggressor&&agg<0.4)baseThr-=spot==="vs4bet"?0.02:0.05;
+  /* 第2輪：深籌面對 3-bet 的 4-bet 價值門檻上修——原本 TT/JJ
+     深籌 4-bet 76–97%，範圍太價值化又太頻繁，可被 5-bet 全下
+     剝削；改為 JJ 混合、TT 多平跟，QQ+/AK 仍多半 4-bet。 */
+  var valueThr=baseThr+(spot==="vs4bet"?0.08
+    :spot==="vs3bet"?(eff>=35?0.125:0.065):0.10);
   var blocker=(suited&&hi===14&&lo<=9)||(hi===14&&lo>=11);
   var bluffCand=blocker||(spec>=0.8&&q>=0.42&&q<=0.72);
   var bluffProb=bluffCand?bluff*(0.35+agg*0.75)
-    *(spot==="cold"?0.35:spot==="squeeze"?0.25:spot==="vs4bet"?0.55:0.85)
+    *(spot==="cold"?0.35:spot==="squeeze"?0.25:spot==="vs4bet"?0.55
+      :agg>=0.6?1.6:0.85)
     *(eff>=25?1:0.6)*rBluff:0;
   var premium=q>=0.925;
   /* 短籌碼面對再加注：全下／棄牌為主，強牌偶爾平跟埋伏 */
@@ -4176,6 +4211,40 @@ if(pfFirst&&!pfFacing&&pfLimpers>=1)ut+=(0.015+0.03*pfDepth+(A<=25?0.02:0))*pfPe
    牆壁/小白幾乎不調整，保留跟注站與魚性。死牌與賠率明顯不足的跟注因此大幅減少。 */
 if(!g&&s>0){var rgK=n.isPro||n.key==="rock"||n.key==="fox"?1:n.key==="maniac"?0.7:n.key==="wall"?0.15:n.key==="fish"?0.2:0.6;
 ut+=(0.04+Math.min(0.12,O*0.1)+(t.street==="river"?0.05:t.street==="turn"?0.025:0))*rgK}
+/* P0（批次訓練第 1 批）：牆壁／小白翻後空氣牌（無自有成對、無聽牌）
+   面對半池以上下注收緊跟注門檻，注越大、多人池越收；多人池弱牌
+   （一對以下）跟注也依人數收緊，控制多人池底池膨脹與深籌全下率。
+   有成對／聽牌／強牌不受影響，魚性保留在便宜價格與小注。 */
+if(!g&&s>0&&!n.isPro){
+  try{
+    var p0Info=postflopDrawInfo(t,a);
+    var p0BoardRanks=(t.board||[]).map(function(c){return c.rank});
+    var p0OwnPair=a.hole.length>=2&&(a.hole[0].rank===a.hole[1].rank
+      ||a.hole.some(function(c){return p0BoardRanks.indexOf(c.rank)>=0}));
+    var p0Air=!p0OwnPair&&!p0Info.draw&&p0Info.cat<2;
+    /* 下注佔「下注前底池」比例：多人池已有跟注者時跟注價格被
+       稀釋，O 會假性變小，但空氣要同時贏過多家範圍，仍要收緊 */
+    var p0PotStart=Math.max(1,i-t.players.reduce(function(sum,j){
+      return sum+(j.bet||0)},0));
+    var p0BetFrac=t.currentBet/p0PotStart;
+    window.__p0AirInfo={air:p0Air,cat:p0Info.cat,betFrac:p0BetFrac};
+    if(p0Air&&p0BetFrac>=0.5&&(n.key==="wall"||n.key==="fish"))
+      ut+=0.09+Math.min(0.05,(p0BetFrac-0.5)*0.06)
+        +Math.min(3,Math.max(0,o-1))*0.025;
+    else if(p0Air&&p0BetFrac>=0.25){
+      /* 第2輪（攻擊探針）：空氣面對小注（約 1/3 池）浮跟原本
+         71–100%，可被連續開火剝削；依風格 graduated 收緊，
+         浪子保留最多浮跟、牆壁／小白仍比石頭寬。 */
+      var floatK=n.key==="wall"||n.key==="fish"?0.16
+        :n.key==="maniac"?0.05:0.09;
+      ut+=floatK*Math.min(1,p0BetFrac/0.5)
+        +Math.min(3,Math.max(0,o-1))*0.01;
+    }
+    else if(o>=2&&O>=0.35&&p0Info.cat<=1
+      &&(n.key==="wall"||n.key==="fish"))
+      ut+=Math.min(3,o-1)*0.014;
+  }catch(p0Err){}
+}
 /* 硬門檻下限：正常以上面對大注，跟注門檻不得被位置／現金深度／ICM 放鬆等
    負調整疊加侵蝕到賠率以下（S 已含範圍折扣，故只留小額容許值）。 */
 if(!g&&s>0&&(O>=0.62||M>=0.27)&&(n.isPro||n.key==="rock"||n.key==="fox"||n.key==="maniac")){
@@ -4186,7 +4255,17 @@ if(!g&&s>0&&(O>=0.62||M>=0.27)&&(n.isPro||n.key==="rock"||n.key==="fox"||n.key==
 }
 if(E)ut+=0.03;if(O<0.25)ut-=0.06;if(O>1.2)ut+=0.05+n.tightness*0.04;if(pfFirst&&pfFacing&&d<4&&(pfCold||pfBB||pfSB)&&!(n.stickiness>0.85&&pfCallers===0&&t.currentBet<=t.bigBlind*2.6&&l()<0.18))return{type:"fold"};
 if(S>M+ut)return{type:"call"};
-if(n.stickiness>0.85&&!E&&!mwGuard&&S>M-0.16+icmWallTight+cashWallTight&&O<1&&!(pfFirst&&pfFacing&&(pfCallers>=1||d<5)))return{type:"call"};return{type:"fold"}}/* 統一 AI 引擎出口：遊戲桌（線上／練習）與直播桌共用 fg 同一套決策，直播桌經 specEngineDecide 轉接呼叫 */window.__pokerAiDecide=fg;function dg(t,e){let a=t.players[e];if(!a)return{min:0,max:0,canRaise:!1};let n=a.bet+a.stack;return{min:Math.min(t.currentBet+t.minRaise,n),max:n,canRaise:a.canRaise&&n>t.currentBet}}var bg={optimal:"最佳",acceptable:"可接受",mistake:"偏離 GTO"},nd="23456789TJQKA";function re(t){return nd[t-2]??"?"}function q2(t){let[e,a]=t;if(!e||!a)return"";let n=Math.max(e.rank,a.rank),l=Math.min(e.rank,a.rank);if(n===l)return`${re(n)}${re(l)}`;return`${re(n)}${re(l)}${e.suit===a.suit?"s":"o"}`}function Tc(t){let e=t.trim();if(e.length<2)return null;let a=nd.indexOf(e[0]??"")+2,n=nd.indexOf(e[1]??"")+2;if(a<2||n<2)return null;if(a===n)return{hi:a,lo:n,type:"pair"};let l=e[2]==="s"?"s":"o";return{hi:Math.max(a,n),lo:Math.min(a,n),type:l}}function hr(t){if(t.type==="pair")return`${re(t.hi)}${re(t.hi)}`;return`${re(t.hi)}${re(t.lo)}${t.type}`}function G2(t,e){let a=t.trim();if(!a)return;if(a.endsWith("+")){let l=Tc(a.slice(0,-1));if(!l)return;if(l.type==="pair")for(let i=l.hi;i<=14;i++)e.add(hr({hi:i,lo:i,type:"pair"}));else for(let i=l.lo;i<l.hi;i++)e.add(hr({hi:l.hi,lo:i,type:l.type}));return}if(a.includes("-")){let[l,i]=a.split("-"),s=Tc(l??""),c=Tc(i??"");if(!s||!c)return;let u=Math.max(Math.abs(c.hi-s.hi),Math.abs(c.lo-s.lo)),o=u===0?0:Math.sign(c.hi-s.hi),h=u===0?0:Math.sign(c.lo-s.lo);for(let g=0;g<=u;g++){let f=s.hi+o*g,m=s.lo+h*g;if(s.type==="pair")e.add(hr({hi:f,lo:f,type:"pair"}));else if(f>m)e.add(hr({hi:f,lo:m,type:s.type}))}return}let n=Tc(a);if(n)e.add(hr(n))}function He(t){let e=new Set;for(let a of t.split(","))G2(a,e);return e}function ld(t){if(t.length===2)return 6;return t.endsWith("s")?4:12}function mr(t){let e=0;for(let a of t)e+=ld(a);return e/1326}var hg={UTG:"33+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, 87s, ATo+, KJo+, QJo","UTG+1":"33+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, 87s, 76s, ATo+, KJo+, QJo",MP:"22+, A2s+, K8s+, Q9s+, J8s+, T8s+, 98s, 87s, 76s, ATo+, KTo+, QJo, JTo",LJ:"22+, A2s+, K8s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, 65s, ATo+, KTo+, QJo, JTo",HJ:"22+, A2s+, K8s+, Q8s+, J8s+, T8s+, 97s+, 86s+, 76s, 65s, ATo+, KTo+, QJo, JTo",CO:"22+, A2s+, K7s+, Q8s+, J8s+, T8s+, 97s+, 86s+, 75s+, 65s, 54s, A9o+, KTo+, QTo+, JTo",BTN:"22+, A2s+, K2s+, Q4s+, J6s+, T6s+, 96s+, 85s+, 75s+, 64s+, 54s, A2o+, K8o+, Q9o+, J9o+, T9o",SB:"22+, A2s+, K5s+, Q7s+, J7s+, T7s+, 97s+, 86s+, 75s+, 65s, 54s, A7o+, K9o+, Q9o+, J9o+, T9o"},pg=["UTG","UTG+1","MP","LJ","HJ","CO","BTN"];function qn(t){return He(hg[t]??hg.UTG??"")}function gr(t){let e=pg.indexOf(t),a=e>=0?pg[e+1]:void 0;return a?qn(a):new Set}
+/* P0：牆壁黏性保底跟注的容許差距依牌力收斂——空氣面對大注
+   不再用 0.16 的大容許值照單全收，多人池弱牌也收一點；
+   其餘情境維持跟注站本色。 */
+var wallMargin=0.16;
+if(!g&&window.__p0AirInfo){
+  if(window.__p0AirInfo.air&&window.__p0AirInfo.betFrac>=0.5)wallMargin=0;
+  else if(window.__p0AirInfo.air&&window.__p0AirInfo.betFrac>=0.25)
+    wallMargin=0; /* 第3輪：小注空氣浮跟保底也收斂 */
+  else if(o>=2&&O>=0.35&&window.__p0AirInfo.cat<=1)wallMargin=0.10;
+}
+if(n.stickiness>0.85&&!E&&!mwGuard&&S>M-wallMargin+icmWallTight+cashWallTight&&O<1&&!(pfFirst&&pfFacing&&(pfCallers>=1||d<5)))return{type:"call"};return{type:"fold"}}/* 統一 AI 引擎出口：遊戲桌（線上／練習）與直播桌共用 fg 同一套決策，直播桌經 specEngineDecide 轉接呼叫 */window.__pokerAiDecide=fg;function dg(t,e){let a=t.players[e];if(!a)return{min:0,max:0,canRaise:!1};let n=a.bet+a.stack;return{min:Math.min(t.currentBet+t.minRaise,n),max:n,canRaise:a.canRaise&&n>t.currentBet}}var bg={optimal:"最佳",acceptable:"可接受",mistake:"偏離 GTO"},nd="23456789TJQKA";function re(t){return nd[t-2]??"?"}function q2(t){let[e,a]=t;if(!e||!a)return"";let n=Math.max(e.rank,a.rank),l=Math.min(e.rank,a.rank);if(n===l)return`${re(n)}${re(l)}`;return`${re(n)}${re(l)}${e.suit===a.suit?"s":"o"}`}function Tc(t){let e=t.trim();if(e.length<2)return null;let a=nd.indexOf(e[0]??"")+2,n=nd.indexOf(e[1]??"")+2;if(a<2||n<2)return null;if(a===n)return{hi:a,lo:n,type:"pair"};let l=e[2]==="s"?"s":"o";return{hi:Math.max(a,n),lo:Math.min(a,n),type:l}}function hr(t){if(t.type==="pair")return`${re(t.hi)}${re(t.hi)}`;return`${re(t.hi)}${re(t.lo)}${t.type}`}function G2(t,e){let a=t.trim();if(!a)return;if(a.endsWith("+")){let l=Tc(a.slice(0,-1));if(!l)return;if(l.type==="pair")for(let i=l.hi;i<=14;i++)e.add(hr({hi:i,lo:i,type:"pair"}));else for(let i=l.lo;i<l.hi;i++)e.add(hr({hi:l.hi,lo:i,type:l.type}));return}if(a.includes("-")){let[l,i]=a.split("-"),s=Tc(l??""),c=Tc(i??"");if(!s||!c)return;let u=Math.max(Math.abs(c.hi-s.hi),Math.abs(c.lo-s.lo)),o=u===0?0:Math.sign(c.hi-s.hi),h=u===0?0:Math.sign(c.lo-s.lo);for(let g=0;g<=u;g++){let f=s.hi+o*g,m=s.lo+h*g;if(s.type==="pair")e.add(hr({hi:f,lo:f,type:"pair"}));else if(f>m)e.add(hr({hi:f,lo:m,type:s.type}))}return}let n=Tc(a);if(n)e.add(hr(n))}function He(t){let e=new Set;for(let a of t.split(","))G2(a,e);return e}function ld(t){if(t.length===2)return 6;return t.endsWith("s")?4:12}function mr(t){let e=0;for(let a of t)e+=ld(a);return e/1326}var hg={UTG:"33+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, 87s, ATo+, KJo+, QJo","UTG+1":"33+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, 87s, 76s, ATo+, KJo+, QJo",MP:"22+, A2s+, K8s+, Q9s+, J8s+, T8s+, 98s, 87s, 76s, ATo+, KTo+, QJo, JTo",LJ:"22+, A2s+, K8s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, 65s, ATo+, KTo+, QJo, JTo",HJ:"22+, A2s+, K8s+, Q8s+, J8s+, T8s+, 97s+, 86s+, 76s, 65s, ATo+, KTo+, QJo, JTo",CO:"22+, A2s+, K7s+, Q8s+, J8s+, T8s+, 97s+, 86s+, 75s+, 65s, 54s, A9o+, KTo+, QTo+, JTo",BTN:"22+, A2s+, K2s+, Q4s+, J6s+, T6s+, 96s+, 85s+, 75s+, 64s+, 54s, A2o+, K8o+, Q9o+, J9o+, T9o",SB:"22+, A2s+, K5s+, Q7s+, J7s+, T7s+, 97s+, 86s+, 75s+, 65s, 54s, A7o+, K9o+, Q9o+, J9o+, T9o"},pg=["UTG","UTG+1","MP","LJ","HJ","CO","BTN"];function qn(t){return He(hg[t]??hg.UTG??"")}function gr(t){let e=pg.indexOf(t),a=e>=0?pg[e+1]:void 0;return a?qn(a):new Set}
 var HU_BTN_RANGE="22+, A2s+, K2s+, Q2s+, J4s+, T6s+, 96s+, 85s+, 75s+, 64s+, 54s, A2o+, K4o+, Q7o+, J8o+, T8o+, 98o";
 function openRangeFor(pos,active){
   if(active===2&&pos==="BTN")return He(HU_BTN_RANGE);
