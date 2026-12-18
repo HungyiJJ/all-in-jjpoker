@@ -33428,5 +33428,73 @@ r.jsx("p",{className:"mt-3 text-[12px] leading-relaxed text-[var(--dim)]",childr
         }
       }
     </style>
+
+    <style>
+      /* 蓋牌後偷看自己的底牌：自己的牌被荷官收走後（.poker-hole.opacity-50
+         被隱藏），把滑鼠移到自己的頭像／名牌上（或牌原本的位置）就暫時
+         顯示蓋掉的兩張牌，移開就收回去；只是自己螢幕上看，對手看不到，
+         也不會亮牌。手機沒有滑鼠，改按住自己的頭像不放（.poker-peek-on，
+         由下方模組在 pointerdown 時加上）一樣可以看，放開就收回。
+         顯示時牌面略降飽和度，提醒這是已蓋掉的牌，但點數花色保持清楚。 */
+      .poker-table .poker-seat.poker-hero:has(>.poker-plate:hover,>.poker-hole:hover)>.poker-hole.opacity-50,
+      .poker-table .poker-seat.poker-hero:has(>.poker-plate:active,>.poker-hole:active)>.poker-hole.opacity-50,
+      .poker-table .poker-seat.poker-hero.poker-peek-on>.poker-hole.opacity-50{
+        opacity:1!important;
+        filter:saturate(.72) brightness(.94) drop-shadow(0 4px 10px rgba(0,0,0,.45));
+        animation:poker-muck-peek-in .16s ease-out;
+      }
+      @keyframes poker-muck-peek-in{
+        from{transform:translateY(5px) scale(.95)}
+        to{transform:none}
+      }
+      /* 已蓋牌時頭像外圈加一圈金色虛線，提示可以移過去看牌；
+         正在看牌時虛線轉實線、名牌也恢復亮度，確認滑鼠停對位置。 */
+      .poker-table .poker-seat.poker-hero:has(>.poker-hole.opacity-50)>.poker-plate{
+        cursor:help;-webkit-touch-callout:none;user-select:none;
+      }
+      .poker-table .poker-seat.poker-hero:has(>.poker-hole.opacity-50) .poker-avatar-wrap::after{
+        content:"";position:absolute;inset:-3px;border-radius:999px;pointer-events:none;
+        border:1.5px dashed rgba(255,233,168,.9);
+      }
+      .poker-table .poker-seat.poker-hero:has(>.poker-hole.opacity-50):has(>.poker-plate:hover,>.poker-hole:hover)>.poker-plate,
+      .poker-table .poker-seat.poker-hero.poker-peek-on>.poker-plate{
+        opacity:1;transition:opacity .15s ease;
+      }
+      .poker-table .poker-seat.poker-hero:has(>.poker-hole.opacity-50):has(>.poker-plate:hover,>.poker-hole:hover) .poker-avatar-wrap::after,
+      .poker-table .poker-seat.poker-hero.poker-peek-on .poker-avatar-wrap::after{
+        border-style:solid;
+      }
+      @media (prefers-reduced-motion:reduce){
+        .poker-table .poker-seat.poker-hero:has(>.poker-plate:hover,>.poker-hole:hover)>.poker-hole.opacity-50,
+        .poker-table .poker-seat.poker-hero:has(>.poker-plate:active,>.poker-hole:active)>.poker-hole.opacity-50,
+        .poker-table .poker-seat.poker-hero.poker-peek-on>.poker-hole.opacity-50{animation:none}
+      }
+    </style>
+    <script>
+    /* 蓋牌偷看（觸控版）：按住自己的頭像／名牌不放時給座位加 .poker-peek-on
+       顯示蓋掉的底牌，放開、取消或視窗失焦就收回。桌機滑鼠懸停由上方
+       CSS :hover 處理，這裡只補觸控的按住不放（:active 在手機上不可靠）。 */
+    (function(){
+      var seat=null;
+      function clear(){
+        if(seat){seat.classList.remove("poker-peek-on");seat=null}
+      }
+      document.addEventListener("pointerdown",function(ev){
+        if(!ev.target||!ev.target.closest)return;
+        var hit=ev.target.closest(
+          ".poker-table .poker-seat.poker-hero>.poker-plate,"+
+          ".poker-table .poker-seat.poker-hero>.poker-hole");
+        if(!hit)return;
+        var s=hit.parentNode;
+        if(!s||!s.querySelector(".poker-hole.opacity-50"))return;
+        clear();
+        seat=s;
+        seat.classList.add("poker-peek-on");
+      },true);
+      document.addEventListener("pointerup",clear,true);
+      document.addEventListener("pointercancel",clear,true);
+      window.addEventListener("blur",clear);
+    })();
+    </script>
   </body>
 </html>
